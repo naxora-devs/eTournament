@@ -1,0 +1,307 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Hardened Global Helper Primitives
+    // =========================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Authorized administrator check:
+    // 1. Bootstrapped owner emails MUST have email_verified == true
+    // 2. Or explicitly listed in /admins/{uid} with verified email
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        (request.auth.token.email is string && (
+          request.auth.token.email.lower() == 'mubyzeru@gmail.com' ||
+          request.auth.token.email.lower() == 'mubarekzeru@gmail.com'
+        )) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNullableMatchday(val) {
+      return val == null || (val is int && val >= 1 && val <= 60);
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    // Pillar 5 Total Array Guarding for Tournament Announcements (bounded <= 15 items + element shape validation)
+    function isValidAnnouncementList(listVal) {
+      return listVal is list
+        && listVal.size() <= 15
+        && (listVal.size() == 0 || (
+          listVal[0] is map
+          && listVal[0].keys().hasAll(['id', 'title', 'body', 'category', 'pinned', 'createdAt'])
+          && listVal[0].keys().hasOnly(['id', 'title', 'body', 'category', 'pinned', 'createdAt'])
+          && listVal[0].id is string && listVal[0].id.size() >= 1 && listVal[0].id.size() <= 64
+          && listVal[0].title is string && listVal[0].title.size() >= 1 && listVal[0].title.size() <= 100
+          && listVal[0].body is string && listVal[0].body.size() <= 320
+          && listVal[0].category in ['info', 'matchday', 'urgent', 'trophy']
+          && listVal[0].pinned is bool
+          && listVal[0].createdAt is string && listVal[0].createdAt.size() <= 64
+        ));
+    }
+
+    function isValidFixtureSchedulesMap(mapVal) {
+      return mapVal is map && mapVal.size() <= 150;
+    }
+
+    // =========================================================
+    // Entity Validation Blueprints (Anti-Update-Gap & Anti-Shadow-Fields)
+    // =========================================================
+    function isValidTournamentSettings(data) {
+      return data.keys().hasAll([
+          'doubleLegGrouping',
+          'legsDisplayMode',
+          'showFirstLegLabel',
+          'showSecondLegLabel',
+          'showConnectingBracket',
+          'expandableMatchupCards',
+          'fixtureLayoutDensity',
+          'showIndividualMatches',
+          'showTotalMatchups',
+          'showCompletedMatches',
+          'showUpcomingMatches',
+          'showMatchdayStatistics',
+          'tournamentName',
+          'tournamentDescription',
+          'tournamentBadgeText',
+          'matchdayOrder',
+          'matchStatusDisplay',
+          'defaultFixtureView',
+          'cardStyle',
+          'cardSpacing',
+          'teamLogoSize',
+          'scoreTypography',
+          'firstLegColor',
+          'secondLegColor',
+          'showPlayerUsernames',
+          'showMatchdayTagOnLegs',
+          'showRestingPlayer',
+          'expandableBehavior',
+          'updatedAt',
+          'updatedByUid'
+        ])
+        && data.keys().hasOnly([
+          'doubleLegGrouping',
+          'legsDisplayMode',
+          'showFirstLegLabel',
+          'showSecondLegLabel',
+          'showConnectingBracket',
+          'expandableMatchupCards',
+          'fixtureLayoutDensity',
+          'showIndividualMatches',
+          'showTotalMatchups',
+          'showCompletedMatches',
+          'showUpcomingMatches',
+          'showMatchdayStatistics',
+          'tournamentName',
+          'tournamentDescription',
+          'tournamentBadgeText',
+          'maxVisibleMatchdays',
+          'matchdayOrder',
+          'activeMatchday',
+          'matchStatusDisplay',
+          'defaultFixtureView',
+          'cardStyle',
+          'cardSpacing',
+          'teamLogoSize',
+          'scoreTypography',
+          'firstLegColor',
+          'secondLegColor',
+          'showPlayerUsernames',
+          'showMatchdayTagOnLegs',
+          'showRestingPlayer',
+          'expandableBehavior',
+          'enableAutoStandings',
+          'showGoalDifference',
+          'showWDLStats',
+          'enableHeadToHeadStats',
+          'enableDoubleLegAggregate',
+          'enableTopScorersLeaderboard',
+          'enableTeamPerformanceStats',
+          'enableMatchHistory',
+          'enableAnnouncements',
+          'enableMatchScheduling',
+          'enableAutoKnockoutProgression',
+          'announcements',
+          'fixtureSchedules',
+          'updatedAt',
+          'updatedByUid',
+          'updatedByEmail'
+        ])
+        && data.doubleLegGrouping is bool
+        && data.legsDisplayMode in ['together', 'separate']
+        && data.showFirstLegLabel is bool
+        && data.showSecondLegLabel is bool
+        && data.showConnectingBracket is bool
+        && data.expandableMatchupCards is bool
+        && data.fixtureLayoutDensity in ['compact', 'comfortable']
+        && data.showIndividualMatches is bool
+        && data.showTotalMatchups is bool
+        && data.showCompletedMatches is bool
+        && data.showUpcomingMatches is bool
+        && data.showMatchdayStatistics is bool
+        && data.tournamentName is string && data.tournamentName.size() >= 1 && data.tournamentName.size() <= 100
+        && data.tournamentDescription is string && data.tournamentDescription.size() <= 320
+        && data.tournamentBadgeText is string && data.tournamentBadgeText.size() >= 1 && data.tournamentBadgeText.size() <= 80
+        && (!('maxVisibleMatchdays' in data) || isNullableMatchday(data.maxVisibleMatchdays))
+        && data.matchdayOrder in ['asc', 'desc']
+        && (!('activeMatchday' in data) || isNullableMatchday(data.activeMatchday))
+        && data.matchStatusDisplay in ['full', 'minimal', 'scores_only']
+        && data.defaultFixtureView in ['all', 'upcoming', 'past', 'active_matchday']
+        && data.cardStyle in ['stadium_glow', 'obsidian_flat', 'electric_border']
+        && data.cardSpacing in ['tight', 'normal', 'relaxed']
+        && data.teamLogoSize in ['sm', 'md', 'lg']
+        && data.scoreTypography in ['standard', 'bold', 'broadcast']
+        && data.firstLegColor in ['blue', 'cyan', 'emerald', 'amber']
+        && data.secondLegColor in ['purple', 'indigo', 'pink', 'cyan']
+        && data.showPlayerUsernames is bool
+        && data.showMatchdayTagOnLegs is bool
+        && data.showRestingPlayer is bool
+        && data.expandableBehavior in ['collapsed', 'expanded_by_default', 'single_accordion']
+        && isOptionalBool(data, 'enableAutoStandings')
+        && isOptionalBool(data, 'showGoalDifference')
+        && isOptionalBool(data, 'showWDLStats')
+        && isOptionalBool(data, 'enableHeadToHeadStats')
+        && isOptionalBool(data, 'enableDoubleLegAggregate')
+        && isOptionalBool(data, 'enableTopScorersLeaderboard')
+        && isOptionalBool(data, 'enableTeamPerformanceStats')
+        && isOptionalBool(data, 'enableMatchHistory')
+        && isOptionalBool(data, 'enableAnnouncements')
+        && isOptionalBool(data, 'enableMatchScheduling')
+        && isOptionalBool(data, 'enableAutoKnockoutProgression')
+        && (!('announcements' in data) || isValidAnnouncementList(data.announcements))
+        && (!('fixtureSchedules' in data) || isValidFixtureSchedulesMap(data.fixtureSchedules))
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
+        && data.updatedByUid is string && data.updatedByUid == request.auth.uid && data.updatedByUid.size() <= 128
+        && isOptionalString(data, 'updatedByEmail', 160);
+    }
+
+    function isValidTournament(data) {
+      return data.keys().hasAll(['players', 'results', 'updatedAt'])
+        && data.keys().hasOnly([
+          'players',
+          'results',
+          'adminPasscode',
+          'tournamentFormat',
+          'groupStageConfig',
+          'clockConfig',
+          'isRegistrationEnded',
+          'deletedResultIds',
+          'resultsResetAt',
+          'updatedAt'
+        ])
+        && data.players is list && data.players.size() <= 128
+        && data.results is list && data.results.size() <= 1000
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64
+        && isOptionalString(data, 'adminPasscode', 128)
+        && (!('tournamentFormat' in data) || data.tournamentFormat == null || data.tournamentFormat in ['knockout', 'group_knockout', 'group_stage', 'league_single', 'league_double', 'knockout_cup'])
+        && (!('groupStageConfig' in data) || data.groupStageConfig == null || data.groupStageConfig is map)
+        && (!('clockConfig' in data) || data.clockConfig == null || data.clockConfig is map)
+        && (!('isRegistrationEnded' in data) || data.isRegistrationEnded == null || data.isRegistrationEnded is bool)
+        && (!('deletedResultIds' in data) || data.deletedResultIds == null || (data.deletedResultIds is list && data.deletedResultIds.size() <= 200))
+        && isOptionalString(data, 'resultsResetAt', 64);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid'])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoURL',
+          'favoriteTeam',
+          'lastLoginAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && data.uid.size() <= 128
+        && isOptionalString(data, 'email', 160)
+        && isOptionalString(data, 'displayName', 120)
+        && isOptionalString(data, 'photoURL', 512)
+        && isOptionalString(data, 'favoriteTeam', 80)
+        && isOptionalString(data, 'lastLoginAt', 64);
+    }
+
+    function isValidAdminRole(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && data.uid is string && data.uid == adminUid && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && isOptionalString(data, 'grantedAt', 64);
+    }
+
+    // =========================================================
+    // Collection Rules
+    // =========================================================
+
+    // Global Tournament Settings: Public get for instant cross-device sync, strictly Admin-only writes
+    match /tournament_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(settingId) && isValidTournamentSettings(incoming()) && isAdmin();
+      allow update: if isSignedIn() && isValidId(settingId) && isValidTournamentSettings(incoming()) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(settingId) && isAdmin();
+    }
+
+    // Live Tournament Data: Public get for visitors, strictly Admin-only writes
+    match /tournament/{tournamentId} {
+      allow get: if isValidId(tournamentId);
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(tournamentId) && isValidTournament(incoming()) && isAdmin();
+      allow update: if isSignedIn() && isValidId(tournamentId) && isValidTournament(incoming()) && isAdmin();
+      allow delete: if isSignedIn() && isValidId(tournamentId) && isAdmin();
+    }
+
+    // Authorized Administrators Registry
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(adminUid) && isValidAdminRole(incoming(), adminUid) && isAdmin();
+      allow update: if isSignedIn() && isValidId(adminUid) && isValidAdminRole(incoming(), adminUid) && incoming().uid == existing().uid && isAdmin();
+      allow delete: if isSignedIn() && isValidId(adminUid) && isAdmin();
+    }
+
+    // User Profiles: Strict PII Isolation (only owner or admin can read; only verified owner can edit own profile)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedEmail() && isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId);
+      allow update: if isVerifiedEmail() && isValidId(userId) && isOwner(userId) && isValidUserProfile(incoming(), userId) && incoming().uid == existing().uid;
+      allow delete: if isSignedIn() && isValidId(userId) && isAdmin();
+    }
+  }
+}

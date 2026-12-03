@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1578" />
+      <stop offset="55%" stop-color="#050842" />
+      <stop offset="100%" stop-color="#03052b" />
+    </linearGradient>
+    <radialGradient id="cyan-glow" cx="50%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#3ce7ff" stop-opacity="0.28" />
+      <stop offset="70%" stop-color="#00b4d8" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#050842" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="efootball-cyan-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#64f6ff" />
+      <stop offset="45%" stop-color="#00e5ff" />
+      <stop offset="100%" stop-color="#00b4d8" />
+    </linearGradient>
+    <linearGradient id="yellow-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f3ff66" />
+      <stop offset="50%" stop-color="#eaff28" />
+      <stop offset="100%" stop-color="#c9de00" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded app icon base -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bg-grad)" />
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#cyan-glow)" />
+
+  <!-- Electric yellow eFootball stadium frame -->
+  <rect
+    x="22"
+    y="22"
+    width="468"
+    height="468"
+    rx="94"
+    stroke="url(#yellow-ring)"
+    stroke-width="14"
+  />
+
+  <!-- Centered official eFootball emblem -->
+  <g transform="translate(86, 86) scale(3.4)">
+    <path
+      d="M 9.6 36.2 A 42 42 0 0 1 90.4 36.2 L 76.2 36.2 A 27.5 27.5 0 0 0 23.8 36.2 Z"
+      fill="url(#efootball-cyan-grad)"
+      stroke="#0096c7"
+      stroke-width="0.9"
+    />
+    <rect
+      x="5.8"
+      y="44"
+      width="72.4"
+      height="12.5"
+      rx="2.5"
+      fill="url(#efootball-cyan-grad)"
+      stroke="#0096c7"
+      stroke-width="0.9"
+    />
+    <path
+      d="M 9.6 63.8 A 42 42 0 0 0 90.4 63.8 L 76.2 63.8 A 27.5 27.5 0 0 1 23.8 63.8 Z"
+      fill="url(#efootball-cyan-grad)"
+      stroke="#0096c7"
+      stroke-width="0.9"
+    />
+  </g>
+</svg>

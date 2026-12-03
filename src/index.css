@@ -1,0 +1,274 @@
+@import "tailwindcss";
+
+@theme {
+  --font-efootball-stencil: "eFootballStencil-Regular", sans-serif;
+  --font-efootball: "eFootballSans-Regular", sans-serif;
+  --font-sports: "eFootballStencil-Regular", "eFootballSans-Regular", sans-serif;
+}
+
+@font-face {
+  font-family: "eFootballStencil-Regular";
+  src: url("/fonts/eFootballStencil-Regular.woff2") format("woff2"),
+       url("/fonts/eFootballStencil-Regular.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "eFootballSans-Regular";
+  src: url("/fonts/eFootballSans-Regular.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+.font-efootball-stencil {
+  font-family: "eFootballStencil-Regular", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  letter-spacing: 0.015em;
+}
+
+.font-efootball {
+  font-family: "eFootballSans-Regular", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  letter-spacing: 0.005em;
+  text-transform: none;
+}
+
+.font-club-name,
+[data-club-name] {
+  font-family: "eFootballStencil-Regular", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  letter-spacing: 0.02em;
+}
+
+@layer utilities {
+  .font-sports {
+    font-family: "eFootballStencil-Regular", "eFootballSans-Regular", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+    font-weight: 800;
+    letter-spacing: 0.015em;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* Make all bold words, strong tags, table headers, and headings use the official eFootball Stencil font */
+b,
+strong,
+th,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.font-bold,
+.font-extrabold,
+.font-black,
+.font-semibold {
+  font-family: "eFootballStencil-Regular", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  letter-spacing: 0.015em;
+}
+
+/* Monospace overrides for @gamertags, telegram handles, codes, and IDs */
+.font-mono,
+code,
+pre,
+kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+}
+
+:root {
+  --ink: #040736;
+  --navy-deep: #050842;
+  --panel: #0a1058;
+  --panel-elevated: #0e166c;
+  --cyan: #3ce7ff;
+  --electric-blue: #3b82f6;
+  --electric-purple: #8b5cf6;
+  --yellow: #eaff28;
+  --paper: #f4f6ff;
+  --muted: #b9c4f0;
+  --line: rgba(60, 231, 255, 0.28);
+  --line-purple: rgba(139, 92, 246, 0.32);
+}
+
+/* Strict viewport constraints to guarantee nothing spills outside on mobile */
+html {
+  overflow-x: hidden;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #050842;
+  scroll-behavior: smooth;
+}
+
+*, *:before, *:after {
+  box-sizing: inherit;
+}
+
+body {
+  margin: 0;
+  background-color: transparent;
+  color: var(--paper);
+  overflow-x: hidden;
+  max-width: 100%;
+  width: 100%;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  overflow-x: hidden;
+  max-width: 100%;
+  width: 100%;
+  position: relative;
+}
+
+/* Dedicated viewport-locked stationary background layer: exact image without editing or modified */
+#fixed-background-viewport {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(59, 130, 246, 0.22), transparent 65%),
+    radial-gradient(ellipse 65% 45% at 85% 25%, rgba(139, 92, 246, 0.18), transparent 65%),
+    linear-gradient(180deg, rgba(4, 7, 54, 0.72) 0%, rgba(5, 8, 66, 0.84) 55%, rgba(3, 5, 38, 0.94) 100%),
+    url('/assets/aistudio/1792100292478_c90276c0.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+/* Cyber ambient backdrop behind content boxes */
+.boxes-ambient-bg {
+  background-image: url('/assets/aistudio/1792100292478_c90276c0.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+/* Premium Esports Glass & Stadium Surfaces */
+.esports-panel {
+  background: linear-gradient(165deg, rgba(11, 18, 86, 0.92) 0%, rgba(6, 10, 56, 0.95) 60%, rgba(4, 7, 42, 0.97) 100%);
+  border: 1px solid rgba(99, 155, 255, 0.22);
+  box-shadow:
+    0 12px 32px -12px rgba(2, 4, 28, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(10px);
+}
+
+.esports-accent-divider {
+  height: 2px;
+  background: linear-gradient(90deg, rgba(60, 231, 255, 0.75) 0%, rgba(139, 92, 246, 0.75) 55%, rgba(234, 255, 40, 0.35) 100%);
+}
+
+/* Accessible focus outlines across dark surfaces */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #3ce7ff;
+  outline-offset: 2px;
+}
+
+/* Loading skeleton shimmer */
+@keyframes esports-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.esports-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(13, 21, 96, 0.65) 25%,
+    rgba(60, 130, 255, 0.2) 50%,
+    rgba(139, 92, 246, 0.16) 62%,
+    rgba(13, 21, 96, 0.65) 75%
+  );
+  background-size: 200% 100%;
+  animation: esports-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Smooth entrance for toasts and modals (compositor-only) */
+@keyframes esports-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in,
+.animate-bounce-in {
+  animation: esports-toast-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Infinite Sliding Marquee for long club names in match fixtures */
+@keyframes slide-marquee-infinite {
+  0% {
+    transform: translateX(0%);
+  }
+  20% {
+    transform: translateX(0%);
+  }
+  80% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: slide-marquee-infinite 8s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.marquee-track:hover {
+  animation-play-state: paused;
+}
+
+/* Hide scrollbar for Chrome, Safari and Opera */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+/* Hide scrollbar for IE, Edge and Firefox */
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Respect user reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

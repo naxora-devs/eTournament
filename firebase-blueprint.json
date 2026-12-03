@@ -1,0 +1,208 @@
+{
+  "entities": {
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Global tournament roster, fixtures, match results, and administrative state.",
+      "type": "object",
+      "properties": {
+        "players": {
+          "type": "array",
+          "description": "List of tournament players and customized profile pictures"
+        },
+        "results": {
+          "type": "array",
+          "description": "Recorded match results"
+        },
+        "adminPasscode": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Administrator passcode"
+        },
+        "tournamentFormat": {
+          "type": "string",
+          "enum": ["knockout", "group_knockout", "group_stage", "league_single", "league_double", "knockout_cup"],
+          "description": "Active tournament format"
+        },
+        "groupStageConfig": {
+          "type": "object",
+          "description": "Group stage configuration"
+        },
+        "clockConfig": {
+          "type": "object",
+          "description": "Match clock countdown configuration"
+        },
+        "isRegistrationEnded": {
+          "type": "boolean",
+          "description": "Whether player registration has ended"
+        },
+        "deletedResultIds": {
+          "type": "array",
+          "description": "Recently deleted match result IDs"
+        },
+        "resultsResetAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of last full result reset"
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp of last update"
+        }
+      },
+      "required": ["players", "results", "updatedAt"]
+    },
+    "TournamentSettings": {
+      "title": "TournamentSettings",
+      "description": "Global administrator-controlled fixture, statistics, management, and appearance settings synced across all devices.",
+      "type": "object",
+      "properties": {
+        "doubleLegGrouping": { "type": "boolean" },
+        "legsDisplayMode": { "type": "string", "enum": ["together", "separate"] },
+        "showFirstLegLabel": { "type": "boolean" },
+        "showSecondLegLabel": { "type": "boolean" },
+        "showConnectingBracket": { "type": "boolean" },
+        "expandableMatchupCards": { "type": "boolean" },
+        "fixtureLayoutDensity": { "type": "string", "enum": ["compact", "comfortable"] },
+        "showIndividualMatches": { "type": "boolean" },
+        "showTotalMatchups": { "type": "boolean" },
+        "showCompletedMatches": { "type": "boolean" },
+        "showUpcomingMatches": { "type": "boolean" },
+        "showMatchdayStatistics": { "type": "boolean" },
+        "tournamentName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tournamentDescription": { "type": "string", "maxLength": 320 },
+        "tournamentBadgeText": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "maxVisibleMatchdays": { "type": "number", "description": "Optional cap on visible matchdays (1-60) or null" },
+        "matchdayOrder": { "type": "string", "enum": ["asc", "desc"] },
+        "activeMatchday": { "type": "number", "description": "Optional active matchday highlight (1-60) or null" },
+        "matchStatusDisplay": { "type": "string", "enum": ["full", "minimal", "scores_only"] },
+        "defaultFixtureView": { "type": "string", "enum": ["all", "upcoming", "past", "active_matchday"] },
+        "cardStyle": { "type": "string", "enum": ["stadium_glow", "obsidian_flat", "electric_border"] },
+        "cardSpacing": { "type": "string", "enum": ["tight", "normal", "relaxed"] },
+        "teamLogoSize": { "type": "string", "enum": ["sm", "md", "lg"] },
+        "scoreTypography": { "type": "string", "enum": ["standard", "bold", "broadcast"] },
+        "firstLegColor": { "type": "string", "enum": ["blue", "cyan", "emerald", "amber"] },
+        "secondLegColor": { "type": "string", "enum": ["purple", "indigo", "pink", "cyan"] },
+        "showPlayerUsernames": { "type": "boolean" },
+        "showMatchdayTagOnLegs": { "type": "boolean" },
+        "showRestingPlayer": { "type": "boolean" },
+        "expandableBehavior": { "type": "string", "enum": ["collapsed", "expanded_by_default", "single_accordion"] },
+        "enableAutoStandings": { "type": "boolean" },
+        "showGoalDifference": { "type": "boolean" },
+        "showWDLStats": { "type": "boolean" },
+        "enableHeadToHeadStats": { "type": "boolean" },
+        "enableDoubleLegAggregate": { "type": "boolean" },
+        "enableTopScorersLeaderboard": { "type": "boolean" },
+        "enableTeamPerformanceStats": { "type": "boolean" },
+        "enableMatchHistory": { "type": "boolean" },
+        "enableAnnouncements": { "type": "boolean" },
+        "enableMatchScheduling": { "type": "boolean" },
+        "enableAutoKnockoutProgression": { "type": "boolean" },
+        "announcements": { "type": "array", "description": "Up to 15 administrator-published tournament announcements" },
+        "fixtureSchedules": { "type": "object", "description": "Map of fixtureId to kickoff date/time, venue, status, and reschedule metadata (max 150 entries)" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByEmail": { "type": "string", "maxLength": 160 }
+      },
+      "required": [
+        "doubleLegGrouping",
+        "legsDisplayMode",
+        "showFirstLegLabel",
+        "showSecondLegLabel",
+        "showConnectingBracket",
+        "expandableMatchupCards",
+        "fixtureLayoutDensity",
+        "showIndividualMatches",
+        "showTotalMatchups",
+        "showCompletedMatches",
+        "showUpcomingMatches",
+        "showMatchdayStatistics",
+        "tournamentName",
+        "tournamentDescription",
+        "tournamentBadgeText",
+        "matchdayOrder",
+        "matchStatusDisplay",
+        "defaultFixtureView",
+        "cardStyle",
+        "cardSpacing",
+        "teamLogoSize",
+        "scoreTypography",
+        "firstLegColor",
+        "secondLegColor",
+        "showPlayerUsernames",
+        "showMatchdayTagOnLegs",
+        "showRestingPlayer",
+        "expandableBehavior",
+        "updatedAt",
+        "updatedByUid"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authorized administrator registry document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "grantedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "email"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile with authentication and saved preferences in Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "User unique identifier from Firebase Auth"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "User email address"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "User display name"
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "User avatar photo URL"
+        },
+        "favoriteTeam": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "User selected favorite team in the tournament"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Timestamp of the user's latest login"
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/tournament/{tournamentId}": {
+      "schema": "Tournament",
+      "description": "Persistent shared tournament data across all devices and sessions (public read, admin-only write)"
+    },
+    "/tournament_settings/{settingId}": {
+      "schema": "TournamentSettings",
+      "description": "Global administrator-configured tournament settings synced across all devices (public read, admin-only write)"
+    },
+    "/admins/{adminUid}": {
+      "schema": "AdminRole",
+      "description": "Authorized administrator UIDs (admin-only write)"
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile data persisted in Firestore (owner/admin read, owner write)"
+    }
+  }
+}
