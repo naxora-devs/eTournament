@@ -6,7 +6,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
-    base: '/Tournamentchallenge/',
+    base: '/eTournament/',
     plugins: [
       react(),
       tailwindcss(),
@@ -20,7 +20,7 @@ export default defineConfig(() => {
           'pwa-maskable-512x512.png',
         ],
         manifest: {
-          id: '/Tournamentchallenge/',
+          id: '/eTournament/',
           name: 'EFOOTBALL Tournament Challenge',
           short_name: 'eFootball',
           description:
@@ -29,8 +29,8 @@ export default defineConfig(() => {
           background_color: '#050842',
           display: 'standalone',
           orientation: 'portrait-primary',
-          start_url: '/Tournamentchallenge/',
-          scope: '/Tournamentchallenge/',
+          start_url: '/eTournament/',
+          scope: '/eTournament/',
           icons: [
             {
               src: 'pwa-192x192.png',
