@@ -512,7 +512,8 @@ export function resolveUnplayedFixture(params: {
 export function buildLiveContextForAsk(
   tournament: LiveTournamentDocument,
   settings: TournamentSettings,
-  timeZone = 'Africa/Addis_Ababa'
+  timeZone = 'Africa/Addis_Ababa',
+  hubUrl = 'https://naxora-devs.github.io/eTournament/'
 ) {
   const format: TournamentFormat = tournament.tournamentFormat || 'league_double';
   const fixtures = buildTournamentFixtures(tournament, settings);
@@ -554,6 +555,14 @@ export function buildLiveContextForAsk(
   return {
     tournamentName: settings.tournamentName || 'eTournament HUB',
     tournamentDescription: settings.tournamentDescription || '',
+    webHub: {
+      url: hubUrl,
+      howToUse: [
+        'Open the web hub to browse live League Standings, full double-leg Fixtures & Aggregate Scores, Matchday History, and Player Stats.',
+        'To submit a match result, send your full-time eFootball result screenshot directly to this bot in private chat (DM), not in the group.',
+        'Once verified, the bot automatically updates the live table and posts the match result update to the group.',
+      ],
+    },
     format,
     activeMatchday,
     todayDate: formatTournamentDisplayDate(new Date(), timeZone),

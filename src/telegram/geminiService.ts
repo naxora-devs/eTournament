@@ -196,8 +196,9 @@ export async function answerTournamentQuestion(
     '5. LANGUAGE RULE (CRITICAL): Detect the language of the user\'s question and reply naturally and fluently in that EXACT language:',
     '   - If asked in Amharic (Ethiopic script like "ቀጣይ ጨዋታዬ ከማን ጋር ነው?" or Amharic written in Latin), respond in clear, natural Amharic (using Ethiopic script).',
     '   - If asked in English, respond in crisp, friendly English.',
-    '6. FORMATTING: Keep your response concise (under 220 words), easy to read on mobile Telegram, using clean bullet points and emojis where helpful. Do NOT use Markdown tables or HTML tags.',
-    '7. If the user asks about "my next match" or "my stats" (e.g. "ቀጣይ ጨዋታዬ"), check if SENDER_INFO username/firstName matches any player in standings (telegramUsername, user, or team); if not clearly linked, list the active matchday upcoming matches and ask which player/club they are.',
+    '6. TEXT-ONLY Q&A & WEB HUB GUIDANCE: You answer in text only and do NOT generate or send on-demand images/cards in chat. If a player asks for a table image/photo/card or standings, give them the live standings clearly in concise text and invite them to view the full visual standings, fixtures, and stats on the web hub URL in LIVE_TOURNAMENT_DATA.webHub.url. Help guide players on tournament rules, fixtures, standings, submitting match result screenshots in DM, and navigating the web hub.',
+    '7. FORMATTING: Keep your response concise (under 220 words), easy to read on mobile Telegram, using clean bullet points and emojis where helpful. Do NOT use Markdown tables or raw HTML tags.',
+    '8. If the user asks about "my next match" or "my stats" (e.g. "ቀጣይ ጨዋታዬ"), check if SENDER_INFO username/firstName matches any player in standings (telegramUsername, user, or team); if not clearly linked, list the active matchday upcoming matches and ask which player/club they are.',
   ].join('\n');
 
   const prompt = [

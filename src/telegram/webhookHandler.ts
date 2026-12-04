@@ -13,10 +13,6 @@ import {
   buildTodaysMatchResultsSvg,
 } from './svgCardGenerator';
 import {
-  formatMonospaceStandingsTable,
-  generateQuickChartStandingsPng,
-} from './quickChartTable';
-import {
   escapeHtml,
   markdownToTelegramHtml,
   TelegramClient,
@@ -102,7 +98,7 @@ function buildWelcomeText(firstName?: string): string {
     '<b>What you can do here:</b>',
     '• 📸 <b>Submit Match Screenshot</b> — Send your full-time result photo in this DM to record scores automatically.',
     '• 📅 <b>Today\'s Fixtures</b> — Check the active Matchday schedule & played results.',
-    '• 🏆 <b>Live Standings</b> — View the table or send <code>/table</code> for a styled PNG standings card.',
+    '• 🏆 <b>Live Standings</b> — View the live standings in text or open the web hub.',
     '• 🤖 <b>Ask Tournament AI</b> — Use <code>/ask</code> in English or Amharic (አማርኛ).',
     '',
     'Choose an option below to get started:',
@@ -326,121 +322,6 @@ async function postTodaysSummaryCardToGroup(params: {
   }
 
   return { ok: true, matchCount, matchday: activeMatchday };
-}
-
-/**
- * Generates and sends the live League Standings PNG card via QuickChart Table API
- * (https://quickchart.io/v1/table) for minimal CPU usage on Cloudflare Workers Free plan.
- * Automatically falls back to a clean monospace standings table if the image API fails.
- */
-async function sendStandingsCardToChat(params: {
-  telegram: TelegramClient;
-  env: TelegramBotEnv;
-  runtime: TelegramWebhookRuntime;
-  chatId: number | string;
-  replyToMessageId?: number;
-}): Promise<void> {
-  const { telegram, env, chatId, replyToMessageId } = params;
-  const hubUrl = getHubUrl(env);
-  const timeZone = getTimeZone(env);
-
-  await telegram.sendChatAction(chatId, 'upload_photo');
-
-  const { tournament, settings } = await fetchLiveTournamentSnapshot(env);
-  const fixtures = buildTournamentFixtures(tournament, settings);
-  const standings = calculateStandings(tournament.players, tournament.results);
-  const activeMatchday = detectActiveMatchday(
-    fixtures,
-    tournament.results,
-    settings,
-    timeZone
-  );
-  const todayFormattedDate = formatTournamentDisplayDate(new Date(), timeZone);
-  const tournamentTitle = settings.tournamentName || 'eTournament HUB';
-
-  const leader = standings[0];
-  const captionLines = [
-    `🏆 <b>${escapeHtml(tournamentTitle)} — LIVE LEAGUE STANDINGS</b>`,
-    `📅 Matchday ${activeMatchday} · ${escapeHtml(todayFormattedDate)}`,
-    leader
-      ? `🥇 Leader: <b>${escapeHtml(leader.team)}</b> (@${escapeHtml(leader.user)}) — <b>${leader.points} PTS</b> (GD ${leader.gd >= 0 ? '+' : ''}${leader.gd})`
-      : '',
-  ].filter(Boolean);
-
-  try {
-    const pngBytes = await generateQuickChartStandingsPng({
-      standings,
-      activeMatchday,
-      tournamentTitle,
-      tournamentFormat: tournament.tournamentFormat,
-      timeZone,
-    });
-    await telegram.sendPhotoBuffer(
-      chatId,
-      pngBytes,
-      `etournament-league-standings-md${activeMatchday}.png`,
-      {
-        caption: captionLines.join('\n'),
-        parseMode: 'HTML',
-        replyMarkup: buildOpenLiveTableKeyboard(hubUrl),
-        replyToMessageId,
-      }
-    );
-  } catch (imgErr: any) {
-    console.warn(
-      '[Telegram Bot] QuickChart standings PNG failed, falling back to monospace table:',
-      imgErr?.message || imgErr
-    );
-    const mono = formatMonospaceStandingsTable({
-      tournamentTitle,
-      activeMatchday,
-      standings,
-      tournamentFormat: tournament.tournamentFormat,
-    });
-    await telegram.sendMessage(chatId, mono.html, {
-      parseMode: 'HTML',
-      plainTextFallback: mono.plain,
-      replyMarkup: buildOpenLiveTableKeyboard(hubUrl),
-      replyToMessageId,
-    });
-  }
-}
-
-/**
- * Detects if a `/ask` prompt is requesting the League Standings table card/image.
- */
-function isTableCardRequest(question: string): boolean {
-  const q = (question || '').trim().toLowerCase();
-  if (!q) return false;
-
-  const hasTableKeyword =
-    /\b(table|standings|leaderboard|rankings?|league\s+table|live\s+table)\b/.test(q) ||
-    /ሰንጠረዥ|የደረጃ\s*ሰንጠረዥ|ደረጃ/.test(q);
-
-  if (!hasTableKeyword) return false;
-
-  // Explicit card / image / photo / graphic / show / send intent
-  const hasVisualOrShowIntent =
-    /\b(card|image|img|photo|pic|picture|poster|graphic|png|screenshot|show|send|give|get|share|post)\b/.test(
-      q
-    ) || /ፎቶ|ምስል|ካርድ|አሳይ|ላክ|ስጠኝ/.test(q);
-
-  // Analytical questions like "who is top of the table?" should still be answered by Gemini
-  // unless the user explicitly asked for a card/image/photo/graphic.
-  const hasExplicitImageWord =
-    /\b(card|image|img|photo|pic|picture|poster|graphic|png)\b/.test(q) ||
-    /ፎቶ|ምስል|ካርድ/.test(q);
-  if (hasExplicitImageWord) return true;
-
-  const isAnalyticalQuestion =
-    /\b(who|what|why|how|when|which|where|points|goals|difference|behind|ahead|lead|top|bottom|last|first|1st|2nd|3rd|ማን|ስንት|መቼ|የት|ለምን)\b/.test(
-      q
-    );
-  if (isAnalyticalQuestion) return false;
-
-  // Short direct commands like "/ask table", "/ask live standings", "/ask show table", "/ask ሰንጠረዥ"
-  const wordCount = q.split(/\s+/).filter(Boolean).length;
-  return hasVisualOrShowIntent || wordCount <= 4;
 }
 
 // ============================================================================
@@ -886,11 +767,11 @@ async function handleAskCommand(
   message: TelegramMessage,
   question: string,
   telegram: TelegramClient,
-  env: TelegramBotEnv,
-  runtime: TelegramWebhookRuntime
+  env: TelegramBotEnv
 ): Promise<void> {
   const chatId = message.chat.id;
   const timeZone = getTimeZone(env);
+  const hubUrl = getHubUrl(env);
 
   if (!question) {
     await telegram.sendMessage(
@@ -899,8 +780,8 @@ async function handleAskCommand(
         '🤖 <b>Ask Tournament AI</b>',
         'Please include a question after <code>/ask</code>!',
         '',
-        '• English: <code>/ask who is top of the table?</code>',
-        '• Standings Card: <code>/table</code> or <code>/ask standings card</code>',
+        '• Standings &amp; Rules: <code>/ask who is top of the table?</code>',
+        '• Hub Help: <code>/ask how do I submit a match result?</code>',
         '• አማርኛ: <code>/ask ቀጣይ ጨዋታዬ ከማን ጋር ነው?</code>',
       ].join('\n'),
       { replyToMessageId: message.message_id }
@@ -908,32 +789,11 @@ async function handleAskCommand(
     return;
   }
 
-  // If the user asked for the standings/table card or image, send the styled PNG table directly
-  if (isTableCardRequest(question)) {
-    try {
-      await sendStandingsCardToChat({
-        telegram,
-        env,
-        runtime,
-        chatId,
-        replyToMessageId: message.message_id,
-      });
-    } catch (err: any) {
-      console.error('[Telegram Bot] /ask table card error:', err?.message || err);
-      await telegram.sendMessage(
-        chatId,
-        '⚠️ Sorry, I could not generate the live standings card right now. Please try again in a moment.',
-        { replyToMessageId: message.message_id }
-      );
-    }
-    return;
-  }
-
   await telegram.sendChatAction(chatId, 'typing');
 
   try {
     const { tournament, settings } = await fetchLiveTournamentSnapshot(env);
-    const liveContext = buildLiveContextForAsk(tournament, settings, timeZone);
+    const liveContext = buildLiveContextForAsk(tournament, settings, timeZone, hubUrl);
     const answer = await answerTournamentQuestion(
       env,
       question,
@@ -959,30 +819,6 @@ async function handleAskCommand(
         ? '⚠️ ይቅርታ፣ አሁን የውድድሩን መረጃ ማምጣት አልተቻለም። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።'
         : '⚠️ Sorry, I could not reach live tournament data right now. Please try again in a moment.',
       { parseMode: 'NONE', replyToMessageId: message.message_id }
-    );
-  }
-}
-
-async function handleTableCommand(
-  message: TelegramMessage,
-  telegram: TelegramClient,
-  env: TelegramBotEnv,
-  runtime: TelegramWebhookRuntime
-): Promise<void> {
-  try {
-    await sendStandingsCardToChat({
-      telegram,
-      env,
-      runtime,
-      chatId: message.chat.id,
-      replyToMessageId: message.message_id,
-    });
-  } catch (err: any) {
-    console.error('[Telegram Bot] /table error:', err?.message || err);
-    await telegram.sendMessage(
-      message.chat.id,
-      `⚠️ Could not generate the live standings card right now: ${escapeHtml(err?.message || 'Unknown error')}`,
-      { replyToMessageId: message.message_id }
     );
   }
 }
@@ -1175,15 +1011,9 @@ export async function processTelegramUpdate(
       return;
     }
 
-    // 3. /table (and /standings) -> QuickChart PNG League Standings Card (with monospace fallback)
-    if (command === 'table' || command === 'standings') {
-      await handleTableCommand(message, telegram, env, runtime);
-      return;
-    }
-
-    // 4. /ask (English & Amharic bilingual tournament AI in Group & DM, with table card trigger)
+    // 3. /ask (English & Amharic bilingual text Q&A in Group & DM)
     if (command === 'ask') {
-      await handleAskCommand(message, args, telegram, env, runtime);
+      await handleAskCommand(message, args, telegram, env);
       return;
     }
 

@@ -14,7 +14,7 @@ interface ExecutionContextLike {
 /**
  * Lightweight Cloudflare Workers entrypoint for `/api/telegram-webhook`.
  * Optimized for Cloudflare Workers Free plan (10ms CPU limit) — zero WASM or bundled fonts.
- * League standings cards render via external QuickChart Table API with monospace fallback.
+ * Handles automatic match result posting, daily match results updates, and text-only /ask Q&A.
  */
 export default {
   async fetch(
@@ -57,7 +57,7 @@ export default {
           ok: true,
           service: 'eTournament HUB Telegram Bot Worker',
           webhookPath: '/api/telegram-webhook',
-          standingsCardEngine: 'quickchart-table-api',
+          mode: 'auto-match-results-and-text-qa',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
