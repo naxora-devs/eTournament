@@ -4,6 +4,7 @@ import {
   Download,
   Image,
   Calendar,
+  CalendarCheck,
   Trophy,
   CheckCircle2,
   Clock,
@@ -34,12 +35,17 @@ import {
   calculateGroupStandings,
   DEFAULT_GROUP_CONFIG,
 } from '../utils/groupStage';
+import { buildMatchupGroups } from '../utils/fixtureGrouping';
 import { PlayerStatEntry } from './PlayerStatsExportCard';
 import {
   PlayerStatusSingleExportCard,
   PlayerStatusMediaCategory,
 } from './PlayerStatusSingleExportCard';
 import { SingleMatchResultExportCard } from './SingleMatchResultExportCard';
+import {
+  TodaysMatchResultsExportCard,
+  TodaysMatchupDisplayGroup,
+} from './TodaysMatchResultsExportCard';
 import { PlayerRevealExportCard } from './PlayerRevealExportCard';
 import { BatchPlayerRevealExportCard } from './BatchPlayerRevealExportCard';
 import { TotalRosterExportCard } from './TotalRosterExportCard';
@@ -51,10 +57,13 @@ interface AdminMediaExporterProps {
   results: MatchResult[];
   tournamentFormat?: TournamentFormat;
   groupStageConfig?: GroupStageConfig;
+  activeMatchday?: number | null;
+  tournamentName?: string;
   onToast?: (message: string, type?: 'success' | 'info' | 'error') => void;
 }
 
 type ExportTab =
+  | 'todays_results'
   | 'bracket'
   | 'results'
   | 'single_match_result'
@@ -74,12 +83,15 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
   results,
   tournamentFormat = 'league_double',
   groupStageConfig = DEFAULT_GROUP_CONFIG,
+  activeMatchday = null,
+  tournamentName,
   onToast,
 }) => {
-  const [activeTab, setActiveTab] = useState<ExportTab>('results');
+  const [activeTab, setActiveTab] = useState<ExportTab>('todays_results');
   const [isExporting, setIsExporting] = useState(false);
   const [selectedMatchday, setSelectedMatchday] = useState<number | 'upcoming'>('upcoming');
   const [selectedResultsMatchday, setSelectedResultsMatchday] = useState<number | 'all'>('all');
+  const [selectedTodayMatchday, setSelectedTodayMatchday] = useState<number | 'auto'>('auto');
   const [selectedSingleResultId, setSelectedSingleResultId] = useState<string>('');
   const [statusShowAllPlayers, setStatusShowAllPlayers] = useState<boolean>(true);
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
@@ -88,6 +100,7 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
   const [selectedBatchPlayerIds, setSelectedBatchPlayerIds] = useState<string[]>([]);
 
   // DOM Refs to exportable elements
+  const todaysResultsExportRef = useRef<HTMLDivElement>(null);
   const bracketExportRef = useRef<HTMLDivElement>(null);
   const resultsExportRef = useRef<HTMLDivElement>(null);
   const singleMatchExportRef = useRef<HTMLDivElement>(null);
@@ -218,6 +231,177 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
     }
     return completedResults[0] || null;
   }, [completedResults, selectedSingleResultId]);
+
+  // Helper: local YYYY-MM-DD key for "today's date" matching
+  const toLocalDateKey = (dateInput: Date | string | undefined): string | null => {
+    if (!dateInput) return null;
+    const d = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+    if (Number.isNaN(d.getTime())) return null;
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const todayDateKey = toLocalDateKey(new Date()) || '';
+  const todayFormattedDate = useMemo(
+    () =>
+      new Date().toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
+    []
+  );
+
+  // Pair all fixtures & results into canonical double-leg matchups
+  const allPairedMatchups = useMemo(
+    () =>
+      buildMatchupGroups(fixtures, results, tournamentFormat, {
+        enableDoubleLegGrouping: true,
+        includeOrphanResults: true,
+      }),
+    [fixtures, results, tournamentFormat]
+  );
+
+  // Automatically determine the active Matchday for "Today's Match Results"
+  const detectedActiveMatchday = useMemo(() => {
+    if (activeMatchday && activeMatchday >= 1) return activeMatchday;
+
+    // 1. If any results were recorded today, pick the earliest matchday played today (so 1st-leg MD leads when 2nd leg was played early today)
+    const playedTodayMds = completedResults
+      .filter((r) => toLocalDateKey(r.submitted_at) === todayDateKey)
+      .map((r) => r.matchday)
+      .filter((md) => md >= 1);
+    if (playedTodayMds.length > 0) {
+      return Math.min(...playedTodayMds);
+    }
+
+    // 2. Otherwise pick the earliest matchday that still has pending fixtures, or the latest completed matchday
+    const pendingDays = fixtures
+      .filter((f) => {
+        const res = results.find(
+          (r) =>
+            !r.isPostponed &&
+            r.isKnockout === f.isKnockout &&
+            r.matchday === f.matchday &&
+            ((r.home_user === f.home && r.away_user === f.away) ||
+              (r.home_user === f.away && r.away_user === f.home))
+        );
+        return !res;
+      })
+      .map((f) => f.matchday);
+    if (pendingDays.length > 0) {
+      return Math.min(...pendingDays);
+    }
+
+    if (completedMatchdays.length > 0) {
+      return completedMatchdays[completedMatchdays.length - 1];
+    }
+
+    return 1;
+  }, [activeMatchday, completedResults, todayDateKey, fixtures, results, completedMatchdays]);
+
+  const effectiveTodayMatchday =
+    selectedTodayMatchday === 'auto' ? detectedActiveMatchday : selectedTodayMatchday;
+
+  // Build "Today's Match Results" groups:
+  // 1. All completed matches recorded on today's date
+  // 2. All completed matches belonging to the active/selected Matchday
+  // 3. CRUCIAL EARLY 2ND LEG RULE: For every matchup scheduled in the active/1st-leg Matchday window
+  //    (or played today), if its corresponding 2nd Leg has already been played and scored (even on a later MD),
+  //    automatically include and display that 2nd Leg result on Today's Match Results card with an AGG pill!
+  const todaysMatchupGroups = useMemo<TodaysMatchupDisplayGroup[]>(() => {
+    const output: TodaysMatchupDisplayGroup[] = [];
+
+    allPairedMatchups.forEach((matchup) => {
+      const completedLegs = matchup.legs.filter(
+        (leg) => leg.status === 'completed' && leg.result && !leg.result.isPostponed
+      );
+      if (completedLegs.length === 0) return;
+
+      const scheduledInActiveMd = matchup.legs.some(
+        (leg) => leg.fixture.matchday === effectiveTodayMatchday
+      );
+      const playedAnyLegToday = completedLegs.some(
+        (leg) => toLocalDateKey(leg.result?.submitted_at) === todayDateKey
+      );
+
+      if (!scheduledInActiveMd && !playedAnyLegToday) return;
+
+      const visibleLegs = completedLegs
+        .filter((leg) => {
+          const isInActiveMd = leg.fixture.matchday === effectiveTodayMatchday;
+          const isToday = toLocalDateKey(leg.result?.submitted_at) === todayDateKey;
+          // Crucial early 2nd leg rule: include completed 2nd leg of any matchup in the active MD or played today
+          const isIncludedEarlySecondLeg =
+            leg.legNumber === 2 && (scheduledInActiveMd || playedAnyLegToday);
+          // If 2nd leg was played today, also show its completed 1st leg so the full tie & AGG are clear
+          const isPairedFirstLeg = leg.legNumber === 1 && playedAnyLegToday;
+
+          return isInActiveMd || isToday || isIncludedEarlySecondLeg || isPairedFirstLeg;
+        })
+        .sort((a, b) => a.legNumber - b.legNumber)
+        .map((leg) => ({
+          leg,
+          isPlayedToday: toLocalDateKey(leg.result?.submitted_at) === todayDateKey,
+          isEarlySecondLeg:
+            leg.legNumber === 2 && leg.fixture.matchday > effectiveTodayMatchday,
+        }));
+
+      if (visibleLegs.length === 0) return;
+
+      const bothLegsVisible =
+        matchup.isDoubleLeg &&
+        visibleLegs.some((v) => v.leg.legNumber === 1) &&
+        visibleLegs.some((v) => v.leg.legNumber === 2);
+
+      // Accurately sum canonical player goals across the visible legs
+      let aggA = 0;
+      let aggB = 0;
+      visibleLegs.forEach(({ leg }) => {
+        aggA += leg.teamAScore ?? 0;
+        aggB += leg.teamBScore ?? 0;
+      });
+
+      output.push({
+        id: matchup.id,
+        teamAUser: matchup.teamAUser,
+        teamBUser: matchup.teamBUser,
+        isDoubleLegTie: matchup.isDoubleLeg,
+        legs: visibleLegs,
+        bothLegsVisible,
+        aggregateA: aggA,
+        aggregateB: aggB,
+        stageLabel: matchup.isKnockout ? matchup.stage : undefined,
+        group: matchup.group,
+      });
+    });
+
+    // Prioritize matchups scheduled in active MD (with paired 2-leg ties cleanly in fixture order), then extra matches played today
+    return output.sort((a, b) => {
+      const aActive = a.legs.some((l) => l.leg.fixture.matchday === effectiveTodayMatchday) ? 0 : 1;
+      const bActive = b.legs.some((l) => l.leg.fixture.matchday === effectiveTodayMatchday) ? 0 : 1;
+      if (aActive !== bActive) return aActive - bActive;
+      if (a.bothLegsVisible !== b.bothLegsVisible) return a.bothLegsVisible ? -1 : 1;
+      return a.legs[0].leg.fixture.matchday - b.legs[0].leg.fixture.matchday;
+    });
+  }, [allPairedMatchups, effectiveTodayMatchday, todayDateKey]);
+
+  const todaysTotalMatchesCount = useMemo(
+    () => todaysMatchupGroups.reduce((acc, g) => acc + g.legs.length, 0),
+    [todaysMatchupGroups]
+  );
+
+  const todaysEarlySecondLegsCount = useMemo(
+    () =>
+      todaysMatchupGroups.reduce(
+        (acc, g) => acc + g.legs.filter((l) => l.isEarlySecondLeg).length,
+        0
+      ),
+    [todaysMatchupGroups]
+  );
 
   const upcomingFixtures = useMemo(() => {
     return fixtures
@@ -453,7 +637,12 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
             type="button"
             disabled={isExporting}
             onClick={() => {
-              if (activeTab === 'bracket') {
+              if (activeTab === 'todays_results') {
+                handleExport(
+                  todaysResultsExportRef,
+                  `ethiopian-efootball-todays-match-results-md${effectiveTodayMatchday}`
+                );
+              } else if (activeTab === 'bracket') {
                 handleExport(bracketExportRef, 'ethiopian-efootball-bracket');
               } else if (activeTab === 'results') {
                 const fileLabel =
@@ -508,6 +697,30 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
 
       {/* Tabs navigation */}
       <div className="flex flex-wrap gap-2 mb-6 border-b border-[#3ce7ff]/15 pb-3 w-full">
+        <button
+          type="button"
+          onClick={() => setActiveTab('todays_results')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'todays_results'
+              ? 'bg-gradient-to-r from-[#eaff28] to-[#3ce7ff] text-[#050842] font-black shadow-md'
+              : 'border border-[#eaff28]/55 bg-[#071360] text-[#eaff28] hover:border-[#eaff28]'
+          }`}
+        >
+          <CalendarCheck className="h-3.5 w-3.5 stroke-[2.5]" />
+          <span>Today&apos;s Match Results</span>
+          {todaysTotalMatchesCount > 0 && (
+            <span
+              className={`rounded-full px-1.5 py-0.2 text-[9px] font-mono font-black ${
+                activeTab === 'todays_results'
+                  ? 'bg-[#050842] text-[#eaff28]'
+                  : 'bg-[#eaff28]/20 text-[#eaff28]'
+              }`}
+            >
+              {todaysTotalMatchesCount}
+            </span>
+          )}
+        </button>
+
         <button
           type="button"
           onClick={() => setActiveTab('player_reveal')}
@@ -737,6 +950,83 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 0. TODAY'S MATCH RESULTS EXPORT TARGET (WITH EARLY 2ND LEG VISIBILITY)     */}
+      {/* ========================================================================= */}
+      {activeTab === 'todays_results' && (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#05093e] p-3 rounded-xl border border-[#3ce7ff]/25 mb-4">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#b9c4f0]">
+              <span className="font-bold text-white">Active Matchday Window:</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTodayMatchday('auto')}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                    selectedTodayMatchday === 'auto'
+                      ? 'bg-[#eaff28] text-[#050842]'
+                      : 'bg-[#071360] text-white hover:text-[#eaff28]'
+                  }`}
+                >
+                  Auto Active (MD {detectedActiveMatchday})
+                </button>
+                {Array.from({ length: totalMatchdays }, (_, i) => i + 1).map((md) => (
+                  <button
+                    key={`today-md-btn-${md}`}
+                    type="button"
+                    onClick={() => setSelectedTodayMatchday(md)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                      selectedTodayMatchday === md
+                        ? 'bg-[#3ce7ff] text-[#050842]'
+                        : 'bg-[#071360] text-white hover:text-[#3ce7ff]'
+                    }`}
+                  >
+                    MD {md}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[11px] text-[#3ce7ff] font-mono">
+                {todaysTotalMatchesCount}{' '}
+                {todaysTotalMatchesCount === 1 ? 'result' : 'results'} shown
+                {todaysEarlySecondLegsCount > 0
+                  ? ` · ${todaysEarlySecondLegsCount} early 2nd ${
+                      todaysEarlySecondLegsCount === 1 ? 'leg' : 'legs'
+                    } included`
+                  : ''}
+              </span>
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={() =>
+                  handleExport(
+                    todaysResultsExportRef,
+                    `ethiopian-efootball-todays-match-results-md${effectiveTodayMatchday}`
+                  )
+                }
+                className="flex items-center gap-1.5 rounded-lg border border-[#eaff28] bg-[#eaff28] hover:bg-[#d8ec1f] text-[#050842] px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 stroke-[2.5]" />
+                <span>{isExporting ? 'Exporting...' : 'Download PNG'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto pb-4 rounded-2xl border border-[#3ce7ff]/30 bg-[#020520] p-4">
+            <TodaysMatchResultsExportCard
+              groups={todaysMatchupGroups}
+              playerMap={playerMap}
+              activeMatchday={effectiveTodayMatchday}
+              todayFormattedDate={todayFormattedDate}
+              tournamentTitle={tournamentName || 'eTournament HUB'}
+              cardRef={todaysResultsExportRef}
+            />
           </div>
         </div>
       )}

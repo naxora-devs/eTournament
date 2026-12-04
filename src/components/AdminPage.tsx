@@ -6306,6 +6306,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   results={results}
                   tournamentFormat={tournamentFormat}
                   groupStageConfig={groupStageConfig}
+                  activeMatchday={tournamentSettings.activeMatchday ?? null}
+                  tournamentName={tournamentSettings.tournamentName}
                   onToast={onToast}
                 />
               </Suspense>
