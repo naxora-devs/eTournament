@@ -89,15 +89,15 @@ function buildMainMenuKeyboard(hubUrl: string): InlineKeyboardMarkup {
 }
 
 function buildWelcomeText(firstName?: string): string {
-  const greeting = firstName ? `Welcome, <b>${escapeHtml(firstName)}</b>!` : 'Welcome to <b>eTournament HUB</b>!';
+  const greeting = firstName ? `Welcome, ${escapeHtml(firstName)}!` : 'Welcome to eTournament HUB!';
   return [
     `⚽ <b>${greeting}</b>`,
     '',
-    'I am your official <b>Ethiopian eFootball Tournament</b> Match Desk & AI Assistant.',
+    'I am your official <b>Ethiopian eFootball Tournament</b> Match Desk &amp; AI Assistant.',
     '',
     '<b>What you can do here:</b>',
     '• 📸 <b>Submit Match Screenshot</b> — Send your full-time result photo in this DM to record scores automatically.',
-    '• 📅 <b>Today\'s Fixtures</b> — Check the active Matchday schedule & played results.',
+    '• 📅 <b>Today\'s Fixtures</b> — Check the active Matchday schedule &amp; played results.',
     '• 🏆 <b>Live Standings</b> — View the live standings in text or open the web hub.',
     '• 🤖 <b>Ask Tournament AI</b> — Use <code>/ask</code> in English or Amharic (አማርኛ).',
     '',
@@ -335,160 +335,189 @@ async function handleCallbackQuery(
 ): Promise<void> {
   const hubUrl = getHubUrl(env);
   const timeZone = getTimeZone(env);
-  const data = (query.data || '').trim();
-  const chatId = query.message?.chat.id;
-  const messageId = query.message?.message_id;
+  const data = (query.data || '').trim().toLowerCase();
+  const chatId = query.message?.chat?.id ?? query.from?.id;
 
-  await telegram.answerCallbackQuery(query.id).catch(() => {});
-  if (!chatId) return;
+  // Always acknowledge the button press immediately so Telegram clears the loading spinner
+  await telegram.answerCallbackQuery(query.id).catch((err) => {
+    console.warn('[Telegram Bot] answerCallbackQuery warning:', err?.message || err);
+  });
 
-  if (data === 'submit_guide') {
-    const guideText = [
-      '📸 <b>Submit Match Result Screenshot</b>',
-      '',
-      'Send your full-time eFootball match result screenshot right here in this chat (do not post it in the group). Make sure both team names and the final score are clearly visible.',
-      '',
-      '<b>Checklist for instant auto-recording:</b>',
-      '1️⃣ Full-Time (FT) scoreboard clearly visible',
-      '2️⃣ Both club/player names uncropped & sharp',
-      '3️⃣ Send directly in this private chat',
-      '',
-      'I will verify the score with AI, update live standings automatically, and publish the official graphic card to the group!',
-    ].join('\n');
+  if (chatId === undefined) return;
 
-    const keyboard: InlineKeyboardMarkup = {
-      inline_keyboard: [[{ text: '❌ Cancel', callback_data: 'cancel_submit' }]],
-    };
+  try {
+    if (data === 'submit_guide' || data === 'submit_screenshot' || data === 'submit') {
+      const guideText = [
+        '📸 <b>Submit Match Result Screenshot</b>',
+        '',
+        'Send your full-time eFootball match result screenshot right here in this private chat (do not post it in the group). Make sure both team names and the final score are clearly visible.',
+        '',
+        '<b>Checklist for instant auto-recording:</b>',
+        '1️⃣ Full-Time (FT) scoreboard clearly visible',
+        '2️⃣ Both club/player names uncropped &amp; sharp',
+        '3️⃣ Send directly in this private chat (DM)',
+        '',
+        'Once you send the photo, I will read the score automatically, update live standings, and post the official result update to the group!',
+      ].join('\n');
 
-    if (messageId) {
-      await telegram.editMessageText(chatId, messageId, guideText, { replyMarkup: keyboard }).catch(
-        () => telegram.sendMessage(chatId, guideText, { replyMarkup: keyboard })
-      );
-    } else {
-      await telegram.sendMessage(chatId, guideText, { replyMarkup: keyboard });
-    }
-    return;
-  }
-
-  if (data === 'cancel_submit' || data === 'back_home') {
-    const welcome = buildWelcomeText(query.from.first_name);
-    const keyboard = buildMainMenuKeyboard(hubUrl);
-    if (messageId) {
-      await telegram.editMessageText(chatId, messageId, welcome, { replyMarkup: keyboard }).catch(
-        () => telegram.sendMessage(chatId, welcome, { replyMarkup: keyboard })
-      );
-    } else {
-      await telegram.sendMessage(chatId, welcome, { replyMarkup: keyboard });
-    }
-    return;
-  }
-
-  if (data === 'ask_help') {
-    const askText = [
-      '🤖 <b>Ask Tournament AI (English & አማርኛ)</b>',
-      '',
-      'Use <code>/ask</code> followed by any tournament question in the group or right here in DM. I answer using live Firestore data in the exact language you write in!',
-      '',
-      '<b>English examples:</b>',
-      '• <code>/ask who is top of the table?</code>',
-      '• <code>/ask what are the remaining matches for Matchday 2?</code>',
-      '• <code>/ask head to head between Bilal FC and Aman United</code>',
-      '',
-      '<b>የአማርኛ ምሳሌዎች (Amharic):</b>',
-      '• <code>/ask ቀጣይ ጨዋታዬ ከማን ጋር ነው?</code>',
-      '• <code>/ask አሁን በደረጃ ሰንጠረዥ 1ኛ ማን ነው?</code>',
-    ].join('\n');
-
-    const keyboard: InlineKeyboardMarkup = {
-      inline_keyboard: [[{ text: '⬅️ Back to Menu', callback_data: 'back_home' }]],
-    };
-    if (messageId) {
-      await telegram.editMessageText(chatId, messageId, askText, { replyMarkup: keyboard }).catch(
-        () => telegram.sendMessage(chatId, askText, { replyMarkup: keyboard })
-      );
-    } else {
-      await telegram.sendMessage(chatId, askText, { replyMarkup: keyboard });
-    }
-    return;
-  }
-
-  if (data === 'live_table') {
-    try {
-      const { tournament, settings } = await fetchLiveTournamentSnapshot(env);
-      const standings = calculateStandings(tournament.players, tournament.results);
-      const text = formatStandingsTelegramMessage(
-        settings.tournamentName || 'eTournament HUB',
-        standings
-      );
       const keyboard: InlineKeyboardMarkup = {
         inline_keyboard: [
-          [{ text: '🌐 Open Full Hub Table', url: hubUrl }],
-          [{ text: '⬅️ Back to Menu', callback_data: 'back_home' }],
+          [{ text: '❌ Cancel', callback_data: 'cancel_submit' }],
+          [{ text: '🌐 Open eTournament Hub', url: hubUrl }],
         ],
       };
-      if (messageId) {
-        await telegram.editMessageText(chatId, messageId, text, { replyMarkup: keyboard }).catch(
-          () => telegram.sendMessage(chatId, text, { replyMarkup: keyboard })
-        );
-      } else {
-        await telegram.sendMessage(chatId, text, { replyMarkup: keyboard });
-      }
-    } catch (err: any) {
-      await telegram.sendMessage(
-        chatId,
-        `⚠️ Could not load live standings right now: ${escapeHtml(err?.message || 'Unknown error')}`
-      );
-    }
-    return;
-  }
 
-  if (data === 'my_fixtures') {
-    try {
-      const { tournament, settings } = await fetchLiveTournamentSnapshot(env);
-      const format: TournamentFormat = tournament.tournamentFormat || 'league_double';
-      const fixtures = buildTournamentFixtures(tournament, settings);
-      const activeMatchday = detectActiveMatchday(
-        fixtures,
-        tournament.results,
-        settings,
-        timeZone
-      );
-      const todaysGroups = buildTodaysResultsGroups(
-        fixtures,
-        tournament.results,
-        format,
-        activeMatchday,
-        timeZone
-      );
-      const playerMap = new Map(tournament.players.map((p) => [p.user, p]));
-      const text = formatTodaysFixturesTelegramMessage({
-        tournamentName: settings.tournamentName || 'eTournament HUB',
-        activeMatchday,
-        todayFormatted: formatTournamentDisplayDate(new Date(), timeZone),
-        fixtures,
-        results: tournament.results,
-        players: playerMap,
-        todaysGroups,
+      await telegram.sendMessage(chatId, guideText, {
+        parseMode: 'HTML',
+        replyMarkup: keyboard,
       });
+      return;
+    }
+
+    if (data === 'cancel_submit' || data === 'back_home' || data === 'menu') {
+      const welcome = buildWelcomeText(query.from?.first_name);
+      const keyboard = buildMainMenuKeyboard(hubUrl);
+      await telegram.sendMessage(chatId, welcome, {
+        parseMode: 'HTML',
+        replyMarkup: keyboard,
+      });
+      return;
+    }
+
+    if (data === 'ask_help' || data === 'ask_ai' || data === 'ask') {
+      const askText = [
+        '🤖 <b>Ask Tournament AI (English &amp; አማርኛ)</b>',
+        '',
+        'Use <code>/ask</code> followed by any tournament question in the group or right here in DM. I answer in text using live Firestore data in the exact language you write in!',
+        '',
+        '<b>English examples:</b>',
+        '• <code>/ask who is top of the table?</code>',
+        '• <code>/ask what are the remaining matches for Matchday 2?</code>',
+        '• <code>/ask how do I submit a match result?</code>',
+        '',
+        '<b>የአማርኛ ምሳሌዎች (Amharic):</b>',
+        '• <code>/ask ቀጣይ ጨዋታዬ ከማን ጋር ነው?</code>',
+        '• <code>/ask አሁን በደረጃ ሰንጠረዥ 1ኛ ማን ነው?</code>',
+      ].join('\n');
+
       const keyboard: InlineKeyboardMarkup = {
         inline_keyboard: [
-          [{ text: '📸 Submit Match Screenshot', callback_data: 'submit_guide' }],
+          [{ text: '🌐 Open eTournament Hub', url: hubUrl }],
           [{ text: '⬅️ Back to Menu', callback_data: 'back_home' }],
         ],
       };
-      if (messageId) {
-        await telegram.editMessageText(chatId, messageId, text, { replyMarkup: keyboard }).catch(
-          () => telegram.sendMessage(chatId, text, { replyMarkup: keyboard })
-        );
-      } else {
-        await telegram.sendMessage(chatId, text, { replyMarkup: keyboard });
-      }
-    } catch (err: any) {
-      await telegram.sendMessage(
-        chatId,
-        `⚠️ Could not load fixtures right now: ${escapeHtml(err?.message || 'Unknown error')}`
-      );
+
+      await telegram.sendMessage(chatId, askText, {
+        parseMode: 'HTML',
+        replyMarkup: keyboard,
+      });
+      return;
     }
+
+    if (data === 'live_table' || data === 'live_standings' || data === 'standings') {
+      await telegram.sendChatAction(chatId, 'typing');
+      try {
+        const { tournament, settings } = await fetchLiveTournamentSnapshot(env);
+        const standings = calculateStandings(tournament.players, tournament.results);
+        const text = formatStandingsTelegramMessage(
+          settings.tournamentName || 'eTournament HUB',
+          standings
+        );
+        const keyboard: InlineKeyboardMarkup = {
+          inline_keyboard: [
+            [{ text: '🌐 Open Full Hub Table', url: hubUrl }],
+            [{ text: '⬅️ Back to Menu', callback_data: 'back_home' }],
+          ],
+        };
+        await telegram.sendMessage(chatId, text, {
+          parseMode: 'HTML',
+          replyMarkup: keyboard,
+        });
+      } catch (err: any) {
+        console.error('[Telegram Bot] live_table callback error:', err?.message || err);
+        await telegram.sendMessage(
+          chatId,
+          '⚠️ Could not load live standings right now. You can also view the live table directly on the eTournament Hub below.',
+          {
+            parseMode: 'NONE',
+            replyMarkup: buildOpenLiveTableKeyboard(hubUrl),
+          }
+        );
+      }
+      return;
+    }
+
+    if (data === 'my_fixtures' || data === 'todays_fixtures' || data === 'fixtures') {
+      await telegram.sendChatAction(chatId, 'typing');
+      try {
+        const { tournament, settings } = await fetchLiveTournamentSnapshot(env);
+        const format: TournamentFormat = tournament.tournamentFormat || 'league_double';
+        const fixtures = buildTournamentFixtures(tournament, settings);
+        const activeMatchday = detectActiveMatchday(
+          fixtures,
+          tournament.results,
+          settings,
+          timeZone
+        );
+        const todaysGroups = buildTodaysResultsGroups(
+          fixtures,
+          tournament.results,
+          format,
+          activeMatchday,
+          timeZone
+        );
+        const playerMap = new Map(tournament.players.map((p) => [p.user, p]));
+        const text = formatTodaysFixturesTelegramMessage({
+          tournamentName: settings.tournamentName || 'eTournament HUB',
+          activeMatchday,
+          todayFormatted: formatTournamentDisplayDate(new Date(), timeZone),
+          fixtures,
+          results: tournament.results,
+          players: playerMap,
+          todaysGroups,
+        });
+        const keyboard: InlineKeyboardMarkup = {
+          inline_keyboard: [
+            [{ text: '📸 Submit Match Screenshot', callback_data: 'submit_guide' }],
+            [{ text: '🌐 Open eTournament Hub', url: hubUrl }],
+            [{ text: '⬅️ Back to Menu', callback_data: 'back_home' }],
+          ],
+        };
+        await telegram.sendMessage(chatId, text, {
+          parseMode: 'HTML',
+          replyMarkup: keyboard,
+        });
+      } catch (err: any) {
+        console.error('[Telegram Bot] my_fixtures callback error:', err?.message || err);
+        await telegram.sendMessage(
+          chatId,
+          '⚠️ Could not load today\'s fixtures right now. Please try again in a moment or open the eTournament Hub below.',
+          {
+            parseMode: 'NONE',
+            replyMarkup: buildOpenLiveTableKeyboard(hubUrl),
+          }
+        );
+      }
+      return;
+    }
+
+    // Fallback for any unrecognized button payload so no tap goes unanswered
+    await telegram.sendMessage(chatId, buildWelcomeText(query.from?.first_name), {
+      parseMode: 'HTML',
+      replyMarkup: buildMainMenuKeyboard(hubUrl),
+    });
+  } catch (err: any) {
+    console.error('[Telegram Bot] Callback query error:', err?.message || err);
+    await telegram
+      .sendMessage(
+        chatId,
+        '⚠️ Something went wrong handling that button. Please try again or tap Open eTournament Hub below.',
+        {
+          parseMode: 'NONE',
+          replyMarkup: buildOpenLiveTableKeyboard(hubUrl),
+        }
+      )
+      .catch(() => {});
   }
 }
 
@@ -971,7 +1000,10 @@ export async function processTelegramUpdate(
   }
 
   const telegram = new TelegramClient(botToken);
-  const fallbackChatId = update.message?.chat.id ?? update.callback_query?.message?.chat.id;
+  const fallbackChatId =
+    update.message?.chat.id ??
+    update.callback_query?.message?.chat.id ??
+    update.callback_query?.from?.id;
   const fallbackReplyId = update.message?.message_id;
 
   try {

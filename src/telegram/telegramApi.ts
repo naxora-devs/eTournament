@@ -178,22 +178,43 @@ export class TelegramClient {
     messageId: number,
     text: string,
     options?: {
-      parseMode?: 'HTML' | 'Markdown';
+      parseMode?: 'HTML' | 'Markdown' | 'NONE';
+      plainTextFallback?: string;
       replyMarkup?: InlineKeyboardMarkup;
       disableWebPagePreview?: boolean;
     }
   ): Promise<unknown> {
+    const mode = options?.parseMode ?? 'HTML';
     const payload: Record<string, unknown> = {
       chat_id: chatId,
       message_id: messageId,
       text: text.slice(0, 4096),
-      parse_mode: options?.parseMode ?? 'HTML',
       disable_web_page_preview: options?.disableWebPagePreview ?? true,
     };
+    if (mode !== 'NONE') {
+      payload.parse_mode = mode;
+    }
     if (options?.replyMarkup) {
       payload.reply_markup = options.replyMarkup;
     }
-    return this.callJson('editMessageText', payload);
+
+    try {
+      return await this.callJson('editMessageText', payload);
+    } catch (err) {
+      if (mode !== 'NONE') {
+        const plainPayload: Record<string, unknown> = {
+          chat_id: chatId,
+          message_id: messageId,
+          text: (options?.plainTextFallback ?? stripTelegramHtml(text)).slice(0, 4096),
+          disable_web_page_preview: options?.disableWebPagePreview ?? true,
+        };
+        if (options?.replyMarkup) {
+          plainPayload.reply_markup = options.replyMarkup;
+        }
+        return this.callJson('editMessageText', plainPayload);
+      }
+      throw err;
+    }
   }
 
   async answerCallbackQuery(
