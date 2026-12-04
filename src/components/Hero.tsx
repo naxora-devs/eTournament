@@ -28,6 +28,7 @@ import {
   summarizeMatchupGroups,
 } from '../utils/fixtureGrouping';
 import { TeamAvatar } from './EsportsUI';
+import { EFootballLogo, ETournamentHeaderLogo } from './EFootballLogo';
 
 interface HeroProps {
   players: Player[];
@@ -201,20 +202,26 @@ export const Hero: React.FC<HeroProps> = ({
           />
 
           <div className="relative z-10">
+            {/* Primary Transparent Brand Header Lockup */}
+            <div className="flex flex-col items-center justify-center">
+              <ETournamentHeaderLogo priority className="h-14 sm:h-20 md:h-[92px] w-auto max-w-[92%] sm:max-w-[520px] drop-shadow-[0_6px_24px_rgba(20,227,126,0.2)]" />
+            </div>
+
             {/* Clean Metadata Eyebrow */}
-            <p className="text-[11px] sm:text-xs font-semibold tracking-[0.16em] uppercase text-[#3ce7ff]">
+            <p className="mt-4 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[11px] sm:text-xs font-semibold tracking-[0.16em] uppercase text-[#14e37e]">
+              <EFootballLogo priority size={16} className="h-4 w-4 shrink-0" />
               <span>{badgeText}</span>
-              <span className="mx-2 text-violet-400" aria-hidden="true">·</span>
-              <span className="text-[#eaff28]">{formatLabel}</span>
+              <span className="text-violet-400" aria-hidden="true">·</span>
+              <span className="text-[#ffc42e]">{formatLabel}</span>
             </p>
 
             {/* Primary Championship Headline */}
-            <h1 className="font-efootball-stencil mt-2.5 text-2xl sm:text-4xl md:text-[2.85rem] leading-[1.08] tracking-tight text-white font-bold text-balance max-w-3xl mx-auto">
+            <h1 className="font-efootball-stencil mt-2 text-xl sm:text-3xl md:text-[2.25rem] leading-[1.1] tracking-tight text-white font-bold text-balance max-w-3xl mx-auto">
               {titlePrefix}
               {titleAccentWord ? (
                 <>
                   {' '}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#3ce7ff] via-[#c4b5fd] to-[#eaff28]">
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#14e37e] via-[#3ce7ff] to-[#ffc42e]">
                     {titleAccentWord}
                   </span>
                 </>

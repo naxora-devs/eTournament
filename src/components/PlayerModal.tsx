@@ -241,6 +241,9 @@ export const PlayerModal: React.FC<PlayerModalProps> = ({
               className="h-14 w-14 sm:h-16 sm:w-16 rounded-full border-2 border-[#3ce7ff] object-cover shadow-[0_0_15px_rgba(60,231,255,0.35)]"
               src={player.avatarUrl}
               alt={player.user}
+              width={64}
+              height={64}
+              decoding="async"
               referrerPolicy="no-referrer"
             />
             {!isRegistrationOpen && (

@@ -160,6 +160,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <img
                   src={currentUser.photoURL}
                   alt={currentUser.displayName || 'User'}
+                  width={48}
+                  height={48}
+                  decoding="async"
                   className="h-12 w-12 rounded-full border-2 border-[#3ce7ff] object-cover"
                   referrerPolicy="no-referrer"
                 />

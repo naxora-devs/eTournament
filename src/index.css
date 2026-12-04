@@ -6,22 +6,7 @@
   --font-sports: "eFootballStencil-Regular", "eFootballSans-Regular", sans-serif;
 }
 
-@font-face {
-  font-family: "eFootballStencil-Regular";
-  src: url("/fonts/eFootballStencil-Regular.woff2") format("woff2"),
-       url("/fonts/eFootballStencil-Regular.ttf") format("truetype");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "eFootballSans-Regular";
-  src: url("/fonts/eFootballSans-Regular.ttf") format("truetype");
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
+/* Custom font-face declarations live in index.html using relative ./fonts/ paths with font-display: swap */
 
 .font-efootball-stencil {
   font-family: "eFootballStencil-Regular", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
@@ -130,44 +115,52 @@ body {
   position: relative;
 }
 
-/* Dedicated viewport-locked stationary background layer: exact image without editing or modified */
+/* Dedicated viewport-locked stationary background layer: lightweight CSS gradients on mobile, WebP stadium on desktop */
 #fixed-background-viewport {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: 100vw;
-  height: 100vh;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: -1;
   pointer-events: none;
+  background-color: #050842;
   background-image:
-    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(59, 130, 246, 0.22), transparent 65%),
-    radial-gradient(ellipse 65% 45% at 85% 25%, rgba(139, 92, 246, 0.18), transparent 65%),
-    linear-gradient(180deg, rgba(4, 7, 54, 0.72) 0%, rgba(5, 8, 66, 0.84) 55%, rgba(3, 5, 38, 0.94) 100%),
-    url('/assets/aistudio/1792100292478_c90276c0.jpg');
+    radial-gradient(ellipse 85% 50% at 50% 0%, rgba(59, 130, 246, 0.28), transparent 65%),
+    radial-gradient(ellipse 65% 45% at 85% 22%, rgba(139, 92, 246, 0.22), transparent 65%),
+    radial-gradient(ellipse 70% 45% at 15% 78%, rgba(20, 227, 126, 0.1), transparent 65%),
+    linear-gradient(180deg, #040736 0%, #050842 52%, #030526 100%);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  transform: translate3d(0, 0, 0);
-  will-change: transform;
 }
 
-/* Cyber ambient backdrop behind content boxes */
-.boxes-ambient-bg {
-  background-image: url('/assets/aistudio/1792100292478_c90276c0.jpg');
-  background-size: cover;
-  background-position: center;
+@media (min-width: 768px) and (prefers-reduced-data: no-preference) {
+  #fixed-background-viewport {
+    background-image:
+      radial-gradient(ellipse 80% 55% at 50% 0%, rgba(59, 130, 246, 0.22), transparent 65%),
+      radial-gradient(ellipse 65% 45% at 85% 25%, rgba(139, 92, 246, 0.18), transparent 65%),
+      linear-gradient(180deg, rgba(4, 7, 54, 0.72) 0%, rgba(5, 8, 66, 0.84) 55%, rgba(3, 5, 38, 0.94) 100%),
+      url('./assets/stadium-bg.webp');
+  }
 }
 
-/* Premium Esports Glass & Stadium Surfaces */
+/* Premium Esports Surfaces: crisp solid-gradient on mobile for 60fps Android scrolling, frosted glass on desktop */
 .esports-panel {
-  background: linear-gradient(165deg, rgba(11, 18, 86, 0.92) 0%, rgba(6, 10, 56, 0.95) 60%, rgba(4, 7, 42, 0.97) 100%);
+  background: linear-gradient(165deg, rgba(11, 18, 86, 0.96) 0%, rgba(6, 10, 56, 0.98) 60%, rgba(4, 7, 42, 0.99) 100%);
   border: 1px solid rgba(99, 155, 255, 0.22);
   box-shadow:
-    0 12px 32px -12px rgba(2, 4, 28, 0.75),
+    0 10px 26px -12px rgba(2, 4, 28, 0.75),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(10px);
+}
+
+@media (min-width: 768px) {
+  .esports-panel {
+    background: linear-gradient(165deg, rgba(11, 18, 86, 0.92) 0%, rgba(6, 10, 56, 0.95) 60%, rgba(4, 7, 42, 0.97) 100%);
+    box-shadow:
+      0 12px 32px -12px rgba(2, 4, 28, 0.75),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(10px);
+  }
 }
 
 .esports-accent-divider {

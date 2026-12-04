@@ -22,6 +22,14 @@ const AVATAR_SIZE_MAP: Record<TeamAvatarSize, string> = {
   xl: 'h-16 w-16 sm:h-20 sm:w-20 text-base',
 };
 
+const AVATAR_PX_MAP: Record<TeamAvatarSize, number> = {
+  xs: 24,
+  sm: 32,
+  md: 36,
+  lg: 48,
+  xl: 80,
+};
+
 function getInitials(name: string): string {
   const parts = (name || '?').trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
@@ -51,6 +59,7 @@ export const TeamAvatar: React.FC<TeamAvatarProps> = ({
 
   const shapeClass = shape === 'rounded' ? 'rounded-2xl' : 'rounded-full';
   const dimClass = sizeClassName || AVATAR_SIZE_MAP[size];
+  const pxDim = AVATAR_PX_MAP[size];
   const ringClass = highlighted
     ? 'border-[#eaff28] shadow-[0_0_12px_rgba(234,255,40,0.32)]'
     : 'border-[#3ce7ff]/55 shadow-[0_2px_10px_rgba(5,8,66,0.55)]';
@@ -70,8 +79,11 @@ export const TeamAvatar: React.FC<TeamAvatarProps> = ({
     <img
       src={src}
       alt={name}
+      width={pxDim}
+      height={pxDim}
       referrerPolicy="no-referrer"
       loading="lazy"
+      decoding="async"
       onError={() => setImgError(true)}
       className={`${dimClass} ${shapeClass} ${ringClass} shrink-0 border object-cover bg-[#060b44] transition-transform duration-200 ${className}`}
     />

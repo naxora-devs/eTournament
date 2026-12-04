@@ -1,5 +1,5 @@
 import { doc, onSnapshot, setDoc, getDoc } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType, validateFirestoreConnection } from '../lib/firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { Player, MatchResult, TournamentFormat, GroupStageConfig, MatchClockConfig } from '../types/tournament';
 
 const TOURNAMENT_DOC_PATH = 'live';
@@ -20,12 +20,11 @@ export interface TournamentPayload {
 }
 
 // Subscribe to real-time updates from Firestore across all devices
+// Note: Avoids a separate getDocFromServer() probe to prevent downloading tournament/live twice on mobile.
 export function subscribeTournamentData(
   onData: (data: TournamentPayload) => void,
   onError?: (err: Error) => void
 ) {
-  validateFirestoreConnection();
-
   const docRef = doc(db, 'tournament', TOURNAMENT_DOC_PATH);
   return onSnapshot(
     docRef,

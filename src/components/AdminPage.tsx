@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
 import {
   ShieldCheck,
   Lock,
@@ -40,6 +40,18 @@ import {
   Copy,
   Check,
   Smartphone,
+  LayoutDashboard,
+  Image as ImageIcon,
+  SlidersHorizontal,
+  Megaphone,
+  BarChart3,
+  Database,
+  CloudUpload,
+  ChevronRight,
+  Bell,
+  ArrowLeft,
+  AlertTriangle,
+  X,
 } from 'lucide-react';
 import {
   Player,
@@ -59,9 +71,7 @@ import {
   DEFAULT_GROUP_CONFIG,
   getGroupLetters,
 } from '../utils/groupStage';
-import { AdminMediaExporter } from './AdminMediaExporter';
-import { TournamentStatsSection } from './TournamentStatsSection';
-import { TournamentSettingsCenter } from './TournamentSettingsCenter';
+import type { AdminSectionId, AdminSubTabId } from './AdminDashboardOverview';
 import { getPlayerRegistrationTimestamp } from '../utils/playerDate';
 import {
   buildMatchupGroups,
@@ -89,11 +99,46 @@ import {
   formatWeeklyDaysSummary,
 } from '../utils/countryClock';
 
+const AdminDashboardOverview = lazy(() =>
+  import('./AdminDashboardOverview').then((m) => ({ default: m.AdminDashboardOverview }))
+);
+const AdminMediaExporter = lazy(() =>
+  import('./AdminMediaExporter').then((m) => ({ default: m.AdminMediaExporter }))
+);
+const TournamentStatsSection = lazy(() =>
+  import('./TournamentStatsSection').then((m) => ({ default: m.TournamentStatsSection }))
+);
+const TournamentSettingsCenter = lazy(() =>
+  import('./TournamentSettingsCenter').then((m) => ({ default: m.TournamentSettingsCenter }))
+);
+const AdminAnnouncementsPanel = lazy(() =>
+  import('./AdminAnnouncementsPanel').then((m) => ({ default: m.AdminAnnouncementsPanel }))
+);
+
+const AdminSubpageFallback: React.FC = () => (
+  <div className="esports-panel rounded-2xl p-6 space-y-3" role="status" aria-label="Loading admin panel">
+    <div className="h-5 w-48 rounded-md esports-skeleton" />
+    <div className="h-24 w-full rounded-xl esports-skeleton" />
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="h-20 rounded-xl esports-skeleton" />
+      <div className="h-20 rounded-xl esports-skeleton" />
+      <div className="h-20 rounded-xl esports-skeleton" />
+      <div className="h-20 rounded-xl esports-skeleton" />
+    </div>
+  </div>
+);
+
 interface AdminPageProps {
   isAdmin: boolean;
+  isLoginSaved?: boolean;
+  onSaveLogin?: () => void;
+  onForgetSavedLogin?: () => void;
   isCloudSignedIn?: boolean;
   isCloudAdminVerified?: boolean;
   currentUserEmail?: string | null;
+  currentUserDisplayName?: string | null;
+  currentUserPhotoUrl?: string | null;
+  onBackToHub?: () => void;
   hasPendingCloudSync?: boolean;
   onPublishCloudNow?: () => Promise<{ ok: boolean; error?: string } | boolean>;
   onOpenAuthModal?: () => void;
@@ -133,13 +178,24 @@ interface AdminPageProps {
   onToast?: (message: string, type?: 'success' | 'info' | 'error') => void;
   onSelectPlayer?: (player: Player) => void;
   onToggleRegistration?: (ended?: boolean) => void;
+  navigationIntent?: {
+    section: AdminSectionId;
+    subTab?: AdminSubTabId;
+    nonce: number;
+  } | null;
 }
 
 export const AdminPage: React.FC<AdminPageProps> = ({
   isAdmin,
+  isLoginSaved = false,
+  onSaveLogin,
+  onForgetSavedLogin,
   isCloudSignedIn = false,
   isCloudAdminVerified = false,
   currentUserEmail = null,
+  currentUserDisplayName = null,
+  currentUserPhotoUrl = null,
+  onBackToHub,
   hasPendingCloudSync = false,
   onPublishCloudNow,
   onOpenAuthModal,
@@ -176,11 +232,50 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   onToast,
   onSelectPlayer,
   onToggleRegistration,
+  navigationIntent = null,
 }) => {
   const passToMatch = activePasscode || ADMIN_PASSCODE;
   const [isDeleteAllModalOpen, setIsDeleteAllModalOpen] = useState(false);
   const [isPublishingCloud, setIsPublishingCloud] = useState(false);
   const [publishFeedback, setPublishFeedback] = useState<{ text: string; isError: boolean } | null>(null);
+
+  // Clean Control Center navigation state
+  const [activeAdminSection, setActiveAdminSection] = useState<AdminSectionId>('dashboard');
+  const [tournamentSubTab, setTournamentSubTab] = useState<'results' | 'clock' | 'format'>('results');
+  const [playersSubTab, setPlayersSubTab] = useState<'roster' | 'stats'>('roster');
+  const [contentSubTab, setContentSubTab] = useState<'media' | 'announcements'>('media');
+  const [isNotifPopoverOpen, setIsNotifPopoverOpen] = useState(false);
+  const [settingsSubTab, setSettingsSubTab] = useState<'preferences' | 'maintenance'>('preferences');
+  const [dismissedSavePrompt, setDismissedSavePrompt] = useState(false);
+
+  // Reset dismissal whenever the admin unlocks fresh
+  useEffect(() => {
+    if (!isAdmin) {
+      setDismissedSavePrompt(false);
+    }
+  }, [isAdmin]);
+
+  const navigateAdmin = useCallback((section: AdminSectionId, subTab?: AdminSubTabId) => {
+    setActiveAdminSection(section);
+    if (section === 'tournament' && (subTab === 'results' || subTab === 'clock' || subTab === 'format')) {
+      setTournamentSubTab(subTab);
+    } else if (section === 'players' && (subTab === 'roster' || subTab === 'stats')) {
+      setPlayersSubTab(subTab);
+    } else if (section === 'content' && (subTab === 'media' || subTab === 'announcements')) {
+      setContentSubTab(subTab);
+    } else if (section === 'settings' && (subTab === 'preferences' || subTab === 'maintenance')) {
+      setSettingsSubTab(subTab);
+    }
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (navigationIntent) {
+      navigateAdmin(navigationIntent.section, navigationIntent.subTab);
+    }
+  }, [navigationIntent, navigateAdmin]);
 
   const handlePublishCloudClick = async () => {
     if (isPublishingCloud || !onPublishCloudNow) return;
@@ -983,6 +1078,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   React.useEffect(() => {
     if (activeFixtureToEdit) {
       hasUserManuallySelectedRef.current = true;
+      setActiveAdminSection('tournament');
+      setTournamentSubTab('results');
       setMatchday(activeFixtureToEdit.fixture.matchday);
       const matchdayFixtures = fixtures.filter(
         (f) => f.matchday === activeFixtureToEdit.fixture.matchday
@@ -1211,60 +1308,243 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
 
-  return (
-    <section id="admin" className="py-4 sm:py-6 border-b border-[#3ce7ff]/15 scroll-mt-[72px] mx-auto max-w-6xl px-2.5 sm:px-4">
-      {/* Header section beside league table */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="text-[10px] font-extrabold tracking-[0.2em] uppercase text-[#eaff28]">
-              Tournament Management
-            </p>
-            {isAdmin ? (
-              <span className="flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-950/70 px-2 py-0.5 text-[9px] font-extrabold text-emerald-300">
-                <ShieldCheck className="h-3 w-3" />
-                <span>Owner Mode Active</span>
-              </span>
-            ) : (
-              <span className="flex items-center gap-1 rounded-full border border-[#3ce7ff]/40 bg-[#071056] px-2 py-0.5 text-[9px] font-bold text-[#3ce7ff]">
-                <Lock className="h-3 w-3" />
-                <span>Passcode Protected</span>
-              </span>
-            )}
-          </div>
-          <h2 className="font-sports mt-1 text-2xl sm:text-3xl text-white">
-            Tournament Administrator
-          </h2>
-          <p className="mt-1 text-xs text-[#b9c4f0] max-w-xl">
-            Participant roster, profile management, match scoring, deep tournament stats & analytics, and official exports.
-          </p>
-        </div>
+  const adminNavItems: {
+    id: AdminSectionId;
+    label: string;
+    shortLabel: string;
+    description: string;
+    icon: React.ReactNode;
+    count?: number;
+  }[] = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      shortLabel: 'Overview',
+      description: 'Overview & activity',
+      icon: <LayoutDashboard className="h-4 w-4" />,
+    },
+    {
+      id: 'tournament',
+      label: 'Tournament',
+      shortLabel: 'Tournament',
+      description: 'Results, clock & format',
+      icon: <Trophy className="h-4 w-4" />,
+      count: Math.max(0, fixtures.length - partitionCompletedResults.length),
+    },
+    {
+      id: 'players',
+      label: 'Players & Teams',
+      shortLabel: 'Players',
+      description: 'Roster & analytics',
+      icon: <Users className="h-4 w-4" />,
+      count: players.length,
+    },
+    {
+      id: 'content',
+      label: 'Content & Media',
+      shortLabel: 'Media',
+      description: 'Posters & notices',
+      icon: <ImageIcon className="h-4 w-4" />,
+    },
+    {
+      id: 'settings',
+      label: 'Advanced Settings',
+      shortLabel: 'Settings',
+      description: 'Modules & backup',
+      icon: <SlidersHorizontal className="h-4 w-4" />,
+    },
+  ];
 
-        {isAdmin && onOpenChangePassword && (
-          <button
-            type="button"
-            onClick={onOpenChangePassword}
-            className="flex items-center gap-1.5 rounded-full border border-[#eaff28]/60 bg-[#eaff28]/15 px-3 py-1.5 text-xs font-bold text-[#eaff28] hover:bg-[#eaff28] hover:text-[#08104e] transition-colors"
-            title="Change Administrator Password (2-Step Verification)"
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            <span>Change Password</span>
-          </button>
-        )}
-      </div>
+  const activeSectionMeta: Record<AdminSectionId, { title: string; subtitle: string }> = {
+    dashboard: {
+      title: 'Administrator Dashboard',
+      subtitle: 'Live tournament metrics, recent activity, notifications, and management shortcuts.',
+    },
+    tournament: {
+      title: 'Tournament Management',
+      subtitle: 'Record match scores, configure the matchday countdown clock, and manage competition format.',
+    },
+    players: {
+      title: 'Players & Teams',
+      subtitle: 'Manage competitor registration, contact details, team profiles, and player statistics.',
+    },
+    content: {
+      title: 'Content & Media',
+      subtitle: 'Publish public tournament announcements and generate high-resolution PNG graphics.',
+    },
+    settings: {
+      title: 'Advanced Settings',
+      subtitle: 'Control optional tournament features, appearance settings, security, and data backups.',
+    },
+  };
+
+  const handleQuickScoreFixture = useCallback(
+    (fixture: Fixture) => {
+      setMatchday(fixture.matchday);
+      const mdFixtures = fixtures.filter((f) => f.matchday === fixture.matchday);
+      const idx = mdFixtures.findIndex(
+        (f) => f.home === fixture.home && f.away === fixture.away
+      );
+      setSelectedFixtureIdx(idx >= 0 ? idx : 0);
+      navigateAdmin('tournament', 'results');
+    },
+    [fixtures, navigateAdmin]
+  );
+
+  const tournamentTitle =
+    tournamentSettings.tournamentName?.trim() || DEFAULT_TOURNAMENT_SETTINGS.tournamentName;
+
+  const formatShortLabel =
+    tournamentFormat === 'knockout' ||
+    tournamentFormat === 'group_knockout' ||
+    tournamentFormat === 'knockout_cup'
+      ? 'Knockout Cup'
+      : tournamentFormat === 'group_stage'
+      ? 'Group Stage & Playoffs'
+      : tournamentFormat === 'league_single'
+      ? 'Single-Leg League'
+      : 'Double-Leg League';
+
+  const postponedCount = useMemo(
+    () => results.filter((r) => r.isPostponed).length,
+    [results]
+  );
+
+  const headerAlerts = useMemo(() => {
+    const list: {
+      id: string;
+      severity: 'warning' | 'info';
+      title: string;
+      detail: string;
+      actionLabel: string;
+      onAction: () => void;
+    }[] = [];
+
+    if (!isCloudSignedIn) {
+      list.push({
+        id: 'hdr-cloud',
+        severity: 'warning',
+        title: 'Cloud sync disconnected',
+        detail: 'Sign in with Google to publish live updates globally.',
+        actionLabel: 'Sign In',
+        onAction: () => {
+          setIsNotifPopoverOpen(false);
+          onOpenAuthModal?.();
+        },
+      });
+    } else if (hasPendingCloudSync) {
+      list.push({
+        id: 'hdr-pending',
+        severity: 'warning',
+        title: 'Unpublished local changes',
+        detail: 'Push latest standings and fixtures to Firebase.',
+        actionLabel: 'Publish',
+        onAction: () => {
+          setIsNotifPopoverOpen(false);
+          handlePublishCloudClick();
+        },
+      });
+    }
+
+    if (postponedCount > 0) {
+      list.push({
+        id: 'hdr-postponed',
+        severity: 'warning',
+        title: `${postponedCount} postponed ${postponedCount === 1 ? 'match' : 'matches'}`,
+        detail: 'Ready to reschedule or record final score.',
+        actionLabel: 'Review',
+        onAction: () => {
+          setIsNotifPopoverOpen(false);
+          navigateAdmin('tournament', 'results');
+        },
+      });
+    }
+
+    if (players.length === 0) {
+      list.push({
+        id: 'hdr-empty',
+        severity: 'info',
+        title: 'No players registered',
+        detail: 'Add players to generate fixtures and standings.',
+        actionLabel: 'Add Player',
+        onAction: () => {
+          setIsNotifPopoverOpen(false);
+          onOpenRegisterPlayer();
+        },
+      });
+    } else if (isRegistrationOpen) {
+      list.push({
+        id: 'hdr-reg',
+        severity: 'info',
+        title: 'Registration is open',
+        detail: 'Public fixture pairings unlock once registration ends.',
+        actionLabel: 'Roster',
+        onAction: () => {
+          setIsNotifPopoverOpen(false);
+          navigateAdmin('players', 'roster');
+        },
+      });
+    }
+
+    return list;
+  }, [
+    isCloudSignedIn,
+    hasPendingCloudSync,
+    postponedCount,
+    players.length,
+    isRegistrationOpen,
+    onOpenAuthModal,
+    onOpenRegisterPlayer,
+    navigateAdmin,
+  ]);
+
+  const adminDisplayName =
+    currentUserDisplayName?.trim() ||
+    (currentUserEmail ? currentUserEmail.split('@')[0] : 'Tournament Admin');
+
+  const adminInitials = adminDisplayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '')
+    .join('') || 'AD';
+
+  return (
+    <section
+      id="admin"
+      className="py-2 sm:py-4 border-b border-[#3ce7ff]/12 scroll-mt-[72px] mx-auto max-w-7xl px-2.5 sm:px-4"
+    >
+      {/* Compact Header for Authentication Gate */}
+      {!isAdmin && (
+        <div className="max-w-md mx-auto mb-5 flex items-center justify-between gap-3">
+          {onBackToHub && (
+            <button
+              type="button"
+              onClick={onBackToHub}
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#3ce7ff]/25 bg-[#060c46]/90 px-3.5 py-2 text-xs font-semibold text-[#c5d0fa] hover:border-[#3ce7ff]/60 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#3ce7ff]" />
+              <span>Back to Hub</span>
+            </button>
+          )}
+          <span className="text-xs font-medium text-[#9fb0e8] truncate">
+            {tournamentTitle}
+          </span>
+        </div>
+      )}
 
       {/* Main Container */}
-      <div className="mt-6">
+      <div className={isAdmin ? '' : 'mt-2'}>
         {!isAdmin ? (
           /* Authentication Gate */
-          <div className="mx-auto max-w-md rounded-2xl border-2 border-[#3ce7ff]/50 bg-gradient-to-b from-[#0a0f52] to-[#040632] p-6 sm:p-8 text-center shadow-[0_0_35px_rgba(60,231,255,0.2)]">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#3ce7ff]/50 bg-[#3ce7ff]/20 text-[#3ce7ff] shadow-[0_0_15px_rgba(60,231,255,0.3)]">
-              <Lock className="h-7 w-7" />
+          <div className="mx-auto max-w-md rounded-2xl border border-[#3ce7ff]/30 bg-gradient-to-b from-[#0a1360] to-[#040836] p-6 sm:p-8 text-center shadow-[0_20px_50px_rgba(2,4,28,0.65)]">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-[#3ce7ff]/35 bg-[#3b82f6]/15 text-[#3ce7ff]">
+              <Lock className="h-6 w-6" />
             </div>
 
-            <h3 className="font-sports text-2xl text-white">Administrator Access</h3>
-            <p className="mt-1.5 text-xs text-[#b9c4f0]">
-              Enter your passcode to unlock tournament roster editing, device photo uploads, and match scoring controls.
+            <h2 className="font-sports text-2xl text-white text-balance">Administrator Access</h2>
+            <p className="mt-1.5 text-xs text-[#a9b7eb] leading-relaxed">
+              Enter your passcode to unlock tournament scoring, roster management, media exports, and competition settings.
             </p>
 
             <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
@@ -1280,12 +1560,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                     if (loginError) setLoginError('');
                   }}
                   placeholder="Enter passcode..."
-                  className="w-full rounded-xl border border-[#3ce7ff]/70 bg-[#030632] px-4 py-2.5 pr-10 text-center font-mono text-sm tracking-wider text-white placeholder-[#8e9bd4] focus:border-[#eaff28] focus:outline-none"
+                  className="w-full min-h-[44px] rounded-xl border border-[#3ce7ff]/45 bg-[#030632] px-4 py-2.5 pr-11 text-center font-mono text-sm tracking-wider text-white placeholder-[#7f8ec9] focus:border-[#3ce7ff] focus:outline-none transition-colors"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8e9bd4] hover:text-white p-1"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-[#8e9bd4] hover:text-white cursor-pointer"
                   title={showPassword ? 'Hide password' : 'Show password'}
                   tabIndex={-1}
                 >
@@ -1299,121 +1579,629 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-[#eaff28] py-2.5 text-xs font-extrabold uppercase tracking-wider text-[#08104e] transition-transform hover:scale-105 active:scale-95 shadow-lg"
+                className="w-full min-h-[44px] rounded-xl bg-gradient-to-r from-[#2563eb] via-[#3b82f6] to-[#06b6d4] py-2.5 text-xs font-bold tracking-wide text-white shadow-[0_8px_24px_rgba(37,99,235,0.35)] hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer"
               >
-                Unlock Administrator
+                Unlock Control Center
               </button>
 
               {onOpenChangePassword && (
-                <div className="pt-2 text-center border-t border-[#3ce7ff]/15">
+                <div className="pt-3 text-center border-t border-[#3ce7ff]/15">
                   <button
                     type="button"
                     onClick={onOpenChangePassword}
-                    className="text-xs font-bold text-[#3ce7ff] hover:text-[#eaff28] transition-colors inline-flex items-center gap-1.5"
+                    className="text-xs font-semibold text-[#3ce7ff] hover:text-white transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
-                    <span>Change Admin Password (2-Step Verification)</span>
+                    <span>Change Admin Password</span>
                   </button>
                 </div>
               )}
             </form>
           </div>
         ) : (
-          /* Unlocked Administrator Suite */
-          <div className="space-y-6">
-            {/* Quick Metrics Cards */}
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 sm:grid-cols-4">
-              <div className="esports-panel rounded-2xl p-3.5 sm:p-4 text-center">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#3ce7ff]">
-                  Registered Players
-                </span>
-                <p className="font-sports mt-1 text-2xl sm:text-3xl text-white tabular-nums">{players.length}</p>
-                <span className="text-[10.5px] text-[#9db0e8]">
-                  {isRegistrationOpen ? 'Registration Open' : 'Roster Locked'}
-                </span>
+          /* Unlocked Administrator Control Center */
+          <div className="space-y-4">
+            {/* TOP COMMAND HEADER: Tournament Name · Notification Indicator · Administrator Profile */}
+            <header className="relative z-30 rounded-2xl border border-[#3ce7ff]/20 bg-gradient-to-r from-[#060d4d]/95 via-[#08125c]/95 to-[#0b1054]/95 px-3.5 py-3 sm:px-5 sm:py-3.5 shadow-[0_14px_34px_rgba(2,4,28,0.55)]">
+              <div className="flex items-center justify-between gap-3">
+                {/* Left: Back affordance + Tournament Name & Format Metadata */}
+                <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+                  {onBackToHub && (
+                    <button
+                      type="button"
+                      onClick={onBackToHub}
+                      aria-label="Back to Tournament Hub"
+                      title="Back to Tournament Hub"
+                      className="min-h-[42px] min-w-[42px] sm:min-w-0 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#3ce7ff]/25 bg-[#040836]/90 text-xs font-semibold text-[#c5d0fa] hover:border-[#3ce7ff]/60 hover:text-white transition-colors cursor-pointer shrink-0"
+                    >
+                      <ArrowLeft className="h-4 w-4 text-[#3ce7ff]" />
+                      <span className="hidden sm:inline whitespace-nowrap">Hub</span>
+                    </button>
+                  )}
+
+                  <div className="min-w-0">
+                    <h1 className="font-sports text-base sm:text-xl text-white leading-tight truncate">
+                      {tournamentTitle}
+                    </h1>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] sm:text-xs text-[#9aaae0] truncate">
+                      <span className="truncate">{formatShortLabel}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums shrink-0">{totalMatchdays} Matchdays</span>
+                      <span className="hidden md:inline" aria-hidden="true">·</span>
+                      <span className="hidden md:inline text-[#3ce7ff] shrink-0">
+                        {isRegistrationOpen ? 'Registration Open' : 'Competition Active'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Notification Indicator + Administrator Profile */}
+                <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                  {/* Notification Bell Trigger + Live Popover */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsNotifPopoverOpen((prev) => !prev)}
+                      aria-label={`Notifications (${headerAlerts.length})`}
+                      aria-expanded={isNotifPopoverOpen}
+                      className={`relative min-h-[42px] min-w-[42px] inline-flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                        isNotifPopoverOpen
+                          ? 'border-[#3ce7ff]/70 bg-[#101e84] text-white'
+                          : 'border-[#3ce7ff]/22 bg-[#040836]/90 text-[#c5d0fa] hover:border-[#3ce7ff]/55 hover:text-white'
+                      }`}
+                    >
+                      <Bell className="h-4 w-4" />
+                      {headerAlerts.length > 0 && (
+                        <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-md bg-gradient-to-r from-[#3b82f6] to-[#3ce7ff] text-[10px] font-mono font-bold text-[#040736] tabular-nums leading-none">
+                          {headerAlerts.length}
+                        </span>
+                      )}
+                    </button>
+
+                    {isNotifPopoverOpen && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-40"
+                          onClick={() => setIsNotifPopoverOpen(false)}
+                          aria-hidden="true"
+                        />
+                        <div
+                          role="region"
+                          aria-label="Administrator notifications"
+                          className="absolute right-0 mt-2 z-50 w-[min(92vw,340px)] rounded-2xl border border-[#3ce7ff]/30 bg-[#060c48] shadow-[0_24px_60px_rgba(2,4,28,0.88)] overflow-hidden animate-toast-in"
+                        >
+                          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#3ce7ff]/15">
+                            <div className="flex items-center gap-2">
+                              <Bell className="h-4 w-4 text-[#3ce7ff]" />
+                              <span className="font-sports text-sm text-white">Notifications</span>
+                              <span className="text-xs font-mono text-[#8e9bd4] tabular-nums">
+                                ({headerAlerts.length})
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setIsNotifPopoverOpen(false)}
+                              aria-label="Close notifications"
+                              className="min-h-[32px] min-w-[32px] inline-flex items-center justify-center rounded-lg text-[#8e9bd4] hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+
+                          <div className="max-h-80 overflow-y-auto divide-y divide-[#3ce7ff]/12 px-4 py-1">
+                            {headerAlerts.length === 0 ? (
+                              <div className="py-6 text-center">
+                                <CheckCircle2 className="mx-auto h-6 w-6 text-emerald-400" />
+                                <p className="mt-2 text-xs font-semibold text-white">All caught up</p>
+                                <p className="mt-0.5 text-[11px] text-[#9aaae0]">
+                                  Cloud sync and tournament schedule look healthy.
+                                </p>
+                              </div>
+                            ) : (
+                              headerAlerts.map((alert) => (
+                                <div key={alert.id} className="py-3 flex items-start justify-between gap-3">
+                                  <div className="flex items-start gap-2.5 min-w-0">
+                                    <span className="mt-0.5 shrink-0">
+                                      {alert.severity === 'warning' ? (
+                                        <AlertTriangle className="h-4 w-4 text-amber-400" />
+                                      ) : (
+                                        <Clock className="h-4 w-4 text-[#3ce7ff]" />
+                                      )}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-white leading-snug">
+                                        {alert.title}
+                                      </p>
+                                      <p className="mt-0.5 text-[11px] text-[#9aaae0] leading-relaxed">
+                                        {alert.detail}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={alert.onAction}
+                                    className="shrink-0 whitespace-nowrap rounded-lg border border-[#3ce7ff]/30 bg-[#0a1468] px-2.5 py-1.5 text-[11px] font-semibold text-[#dbe6ff] hover:border-[#3ce7ff] hover:text-white transition-colors cursor-pointer"
+                                  >
+                                    {alert.actionLabel}
+                                  </button>
+                                </div>
+                              ))
+                            )}
+                          </div>
+
+                          <div className="border-t border-[#3ce7ff]/15 bg-[#040836]/80 px-4 py-2.5 flex items-center justify-between">
+                            <span className="text-[11px] text-[#8e9bd4]">
+                              {isCloudSignedIn ? 'Cloud sync connected' : 'Local session'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsNotifPopoverOpen(false);
+                                navigateAdmin('dashboard');
+                                setTimeout(() => {
+                                  document
+                                    .getElementById('admin-notifications')
+                                    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                }, 80);
+                              }}
+                              className="text-[11px] font-semibold text-[#3ce7ff] hover:text-white transition-colors cursor-pointer"
+                            >
+                              Open feed →
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Administrator Profile Trigger */}
+                  <button
+                    type="button"
+                    onClick={onOpenAuthModal}
+                    className="min-h-[42px] inline-flex items-center gap-2.5 rounded-xl border border-[#3ce7ff]/22 bg-[#040836]/90 pl-1.5 pr-2.5 sm:pr-3 py-1.5 text-left hover:border-[#3ce7ff]/55 hover:bg-[#0a1362] transition-colors cursor-pointer max-w-[220px]"
+                    title={currentUserEmail ? `Admin profile · ${currentUserEmail}` : 'Connect Google Admin profile'}
+                  >
+                    {currentUserPhotoUrl ? (
+                      <img
+                        src={currentUserPhotoUrl}
+                        alt={adminDisplayName}
+                        width={30}
+                        height={30}
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="h-[30px] w-[30px] rounded-lg object-cover border border-[#3ce7ff]/40 shrink-0"
+                      />
+                    ) : (
+                      <span className="h-[30px] w-[30px] rounded-lg bg-gradient-to-br from-[#2563eb] via-[#4f46e5] to-[#7c3aed] text-[11px] font-sports font-bold text-white inline-flex items-center justify-center shrink-0">
+                        {adminInitials}
+                      </span>
+                    )}
+                    <span className="hidden sm:flex flex-col min-w-0 leading-tight">
+                      <span className="text-xs font-semibold text-white truncate">
+                        {adminDisplayName}
+                      </span>
+                      <span className="text-[10.5px] text-[#8e9bd4] truncate">
+                        {isCloudAdminVerified
+                          ? 'Verified Admin'
+                          : isCloudSignedIn
+                          ? 'Cloud Signed In'
+                          : 'Owner Session'}
+                      </span>
+                    </span>
+                  </button>
+                </div>
               </div>
+              <div className="mt-3 h-[1px] w-full bg-gradient-to-r from-[#3ce7ff]/35 via-[#3b82f6]/30 to-[#8b5cf6]/35" />
 
-              <div className="esports-panel rounded-2xl p-3.5 sm:p-4 text-center">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-violet-300">
-                  Total Fixtures
-                </span>
-                <p className="font-sports mt-1 text-2xl sm:text-3xl text-[#eaff28] tabular-nums">
-                  {fixtures.length}
-                </p>
-                <span className="text-[10.5px] text-[#9db0e8] tabular-nums">{totalMatchdays} Matchdays</span>
+              {/* Compact Mobile 5-Section Navigation Dock (directly integrated, 44px+ touch targets) */}
+              <nav
+                aria-label="Administrator sections"
+                className="lg:hidden mt-2.5 grid grid-cols-5 gap-1"
+              >
+                {adminNavItems.map((item) => {
+                  const isActive = activeAdminSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigateAdmin(item.id)}
+                      className={`min-h-[46px] flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10.5px] font-semibold transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-gradient-to-b from-[#2563eb]/40 to-[#4f46e5]/30 text-white border border-[#3ce7ff]/45 shadow-[inset_0_1px_0_rgba(60,231,255,0.25)]'
+                          : 'text-[#9aaae0] border border-transparent hover:bg-white/[0.05] hover:text-white'
+                      }`}
+                    >
+                      <span className={isActive ? 'text-[#3ce7ff]' : 'text-[#8e9bd4]'}>
+                        {item.icon}
+                      </span>
+                      <span className="truncate max-w-full leading-none">{item.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </header>
+
+            {/* Post-Login Save Login Prompt (shown after logging in until user clicks Save Login or Not Now) */}
+            {!isLoginSaved && !dismissedSavePrompt && onSaveLogin && (
+              <div
+                role="region"
+                aria-label="Save administrator login option"
+                className="rounded-2xl border border-[#3ce7ff]/35 bg-gradient-to-r from-[#081568]/95 via-[#0b1b7a]/95 to-[#0d1666]/95 px-4 py-3.5 sm:px-5 shadow-[0_12px_30px_rgba(2,4,28,0.5)]"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div className="flex items-start sm:items-center gap-3 min-w-0">
+                    <div className="h-9 w-9 rounded-xl border border-[#3ce7ff]/40 bg-[#3ce7ff]/15 text-[#3ce7ff] flex items-center justify-center shrink-0">
+                      <KeyRound className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-white leading-snug">
+                        Save admin login on this device?
+                      </p>
+                      <p className="mt-0.5 text-[11px] sm:text-xs text-[#b5c3f2] leading-relaxed">
+                        Click Save Login to stay unlocked and skip the password prompt next time you open the Admin page.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 sm:pl-2">
+                    <button
+                      type="button"
+                      onClick={() => setDismissedSavePrompt(true)}
+                      className="flex-1 sm:flex-none min-h-[38px] rounded-xl border border-[#3ce7ff]/25 bg-[#040836]/80 px-3.5 py-1.5 text-xs font-semibold text-[#b9c4f0] hover:border-[#3ce7ff]/50 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      Not Now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onSaveLogin}
+                      className="flex-1 sm:flex-none min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2563eb] via-[#3b82f6] to-[#06b6d4] px-4 py-1.5 text-xs font-bold text-white shadow-[0_6px_18px_rgba(37,99,235,0.35)] hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Save Login</span>
+                    </button>
+                  </div>
+                </div>
               </div>
-
-              <div className="esports-panel rounded-2xl p-3.5 sm:p-4 text-center">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-300">
-                  Completed Matches
-                </span>
-                <p className="font-sports mt-1 text-2xl sm:text-3xl text-emerald-400 tabular-nums">
-                  {results.length}
-                </p>
-                <span className="text-[10.5px] text-[#9db0e8] tabular-nums">
-                  {fixtures.length > 0
-                    ? `${Math.round((results.length / fixtures.length) * 100)}% Complete`
-                    : '0%'}
-                </span>
-              </div>
-
-              <div className="esports-panel rounded-2xl p-3.5 sm:p-4 text-center">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-amber-300">
-                  Pending Matches
-                </span>
-                <p className="font-sports mt-1 text-2xl sm:text-3xl text-amber-400 tabular-nums">
-                  {Math.max(0, fixtures.length - results.length)}
-                </p>
-                <span className="text-[10.5px] text-[#9db0e8]">Remaining to play</span>
-              </div>
-            </div>
-
-            {/* Admin Quick Section Jump Bar (mobile-first horizontal scroller) */}
-            <nav
-              aria-label="Administrator Sections"
-              className="esports-panel rounded-2xl p-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
-            >
-              {[
-                { id: 'tournament-settings-center', label: 'Settings Center' },
-                { id: 'admin-roster', label: 'Roster' },
-                { id: 'admin-format', label: 'Format & Draw' },
-                { id: 'admin-clock-adjustments', label: 'Clock & Schedule' },
-                { id: 'admin-record-scores', label: 'Record Scores' },
-                { id: 'admin-media-exporter', label: 'Posters' },
-                { id: 'admin-data-backup', label: 'Backup & Reset' },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    const el = document.getElementById(item.id);
-                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className="min-h-[40px] shrink-0 whitespace-nowrap rounded-xl border border-[#3ce7ff]/20 bg-[#050a3e]/80 px-3.5 py-2 text-[11px] font-bold uppercase tracking-wider text-[#dbe6ff] hover:border-[#3ce7ff]/60 hover:bg-[#0c166b] hover:text-white transition-colors cursor-pointer"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </nav>
-
-            {/* Suite Section 0: Tournament Settings & Feature Control Center (Firebase Cloud-Persisted) */}
-            {onSaveTournamentSettings && (
-              <TournamentSettingsCenter
-                savedSettings={tournamentSettings}
-                tournamentFormat={tournamentFormat}
-                totalGeneratedMatchdays={totalMatchdays}
-                players={players}
-                fixtures={fixtures}
-                isCloudSignedIn={isCloudSignedIn}
-                isCloudAdminVerified={isCloudAdminVerified}
-                currentUserEmail={currentUserEmail}
-                onOpenAuthModal={onOpenAuthModal}
-                onSaveSettings={onSaveTournamentSettings}
-                onToast={onToast}
-              />
             )}
 
-            {/* Suite Section 1: Player Roster & Registration Management (Phone & Telegram) */}
+            <div className="flex flex-col lg:flex-row gap-5 items-start">
+              {/* Desktop Left Sidebar Navigation (256px) */}
+              <aside
+                aria-label="Administrator navigation"
+                className="hidden lg:flex lg:w-64 shrink-0 flex-col rounded-2xl border border-[#3ce7ff]/18 bg-[#050b42]/95 p-3 sticky top-[76px]"
+              >
+                <div className="px-2.5 pt-1 pb-3 border-b border-[#3ce7ff]/14">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#3ce7ff]">
+                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                    <span>Control Center</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#9aaae0] truncate">
+                    {currentUserEmail || 'Administrator Workspace'}
+                  </p>
+                </div>
+
+                <nav className="mt-2.5 space-y-1">
+                  {adminNavItems.map((item) => {
+                    const isActive = activeAdminSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => navigateAdmin(item.id)}
+                        className={`w-full min-h-[46px] flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all duration-150 cursor-pointer ${
+                          isActive
+                            ? 'bg-gradient-to-r from-[#2563eb]/30 via-[#4338ca]/25 to-[#7c3aed]/20 text-white border border-[#3ce7ff]/40'
+                            : 'text-[#b9c4f0] border border-transparent hover:bg-white/[0.04] hover:text-white'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className={isActive ? 'text-[#3ce7ff]' : 'text-[#7f90cb]'}>
+                            {item.icon}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-xs font-semibold leading-tight truncate">
+                              {item.label}
+                            </span>
+                            <span className="block text-[10.5px] text-[#8e9bd4] truncate mt-0.5">
+                              {item.description}
+                            </span>
+                          </span>
+                        </span>
+                        {typeof item.count === 'number' && (
+                          <span
+                            className={`text-[11px] font-mono tabular-nums shrink-0 ${
+                              isActive ? 'text-[#3ce7ff] font-semibold' : 'text-[#7f90cb]'
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                {/* Sidebar Utilities: Cloud Sync & Password */}
+                <div className="mt-4 pt-3 border-t border-[#3ce7ff]/14 space-y-2 px-0.5">
+                  {onPublishCloudNow && (
+                    <button
+                      type="button"
+                      onClick={isCloudSignedIn ? handlePublishCloudClick : onOpenAuthModal}
+                      disabled={isPublishingCloud}
+                      className={`w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
+                        hasPendingCloudSync || !isCloudSignedIn
+                          ? 'bg-gradient-to-r from-[#2563eb] via-[#3b82f6] to-[#06b6d4] text-white shadow-[0_6px_18px_rgba(37,99,235,0.3)] hover:brightness-110'
+                          : 'border border-emerald-400/35 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15'
+                      }`}
+                    >
+                      <CloudUpload className="h-3.5 w-3.5 shrink-0" />
+                      <span>
+                        {isPublishingCloud
+                          ? 'Publishing...'
+                          : !isCloudSignedIn
+                          ? 'Connect Cloud Sync'
+                          : hasPendingCloudSync
+                          ? 'Publish Changes'
+                          : 'Cloud Synced'}
+                      </span>
+                    </button>
+                  )}
+
+                  {onOpenChangePassword && (
+                    <button
+                      type="button"
+                      onClick={onOpenChangePassword}
+                      className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 rounded-xl border border-[#3ce7ff]/20 bg-[#040836] px-3 py-1.5 text-xs font-medium text-[#c5d0fa] hover:border-[#3ce7ff]/50 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <KeyRound className="h-3.5 w-3.5 shrink-0 text-[#3ce7ff]" />
+                      <span>Change Password</span>
+                    </button>
+                  )}
+
+                  {isLoginSaved && onForgetSavedLogin && (
+                    <button
+                      type="button"
+                      onClick={onForgetSavedLogin}
+                      className="w-full min-h-[38px] inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/25 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 hover:border-amber-400/50 hover:bg-amber-500/15 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                      <span>Forget Login &amp; Lock</span>
+                    </button>
+                  )}
+                </div>
+              </aside>
+
+              {/* Main Workspace Area */}
+              <div className="flex-1 min-w-0 w-full space-y-4">
+                {/* Contextual Section Header (Breadcrumbs + Section Title + Sub-Tabs) */}
+                <div className="rounded-2xl border border-[#3ce7ff]/18 bg-[#050b42]/92 px-4 py-4 sm:px-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-xs text-[#8e9bd4]">
+                        <button
+                          type="button"
+                          onClick={() => navigateAdmin('dashboard')}
+                          className="hover:text-white transition-colors cursor-pointer"
+                        >
+                          Dashboard
+                        </button>
+                        {activeAdminSection !== 'dashboard' && (
+                          <>
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#6676b5]" />
+                            <span className="text-[#3ce7ff] font-medium truncate">
+                              {activeSectionMeta[activeAdminSection].title}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      <h2 className="font-sports mt-1 text-xl sm:text-2xl text-white text-balance">
+                        {activeSectionMeta[activeAdminSection].title}
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#9aaae0]">
+                        {activeSectionMeta[activeAdminSection].subtitle}
+                      </p>
+                    </div>
+
+                    {/* Single Primary Contextual Action */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      {activeAdminSection === 'dashboard' && (
+                        <button
+                          type="button"
+                          onClick={() => navigateAdmin('tournament', 'results')}
+                          className="min-h-[40px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#2563eb] via-[#3b82f6] to-[#06b6d4] px-4 py-2 text-xs font-bold text-white shadow-[0_6px_20px_rgba(37,99,235,0.32)] hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          <span>Record Score</span>
+                        </button>
+                      )}
+                      {activeAdminSection === 'players' && (
+                        <button
+                          type="button"
+                          onClick={onOpenRegisterPlayer}
+                          disabled={!isRegistrationOpen}
+                          className="min-h-[40px] inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#2563eb] via-[#3b82f6] to-[#06b6d4] px-4 py-2 text-xs font-bold text-white shadow-[0_6px_20px_rgba(37,99,235,0.32)] hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <UserPlus className="h-3.5 w-3.5" />
+                          <span>Register Player</span>
+                        </button>
+                      )}
+                      {activeAdminSection !== 'dashboard' &&
+                        activeAdminSection !== 'players' &&
+                        onPublishCloudNow && (
+                          <button
+                            type="button"
+                            onClick={isCloudSignedIn ? handlePublishCloudClick : onOpenAuthModal}
+                            disabled={isPublishingCloud}
+                            className="min-h-[40px] inline-flex items-center gap-2 rounded-xl border border-[#3ce7ff]/35 bg-[#0a1468] px-4 py-2 text-xs font-semibold text-white hover:border-[#3ce7ff] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <CloudUpload className="h-3.5 w-3.5 text-[#3ce7ff]" />
+                            <span>
+                              {isPublishingCloud
+                                ? 'Publishing...'
+                                : isCloudSignedIn
+                                ? 'Publish Live'
+                                : 'Sign In to Sync'}
+                            </span>
+                          </button>
+                        )}
+                    </div>
+                  </div>
+
+                  {/* Section Sub-Navigation Tabs (clean segmented control) */}
+                  {activeAdminSection === 'tournament' && (
+                    <div className="mt-4 pt-3 border-t border-[#3ce7ff]/14 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                      {[
+                        { id: 'results' as const, label: 'Match Results', icon: <Calendar className="h-3.5 w-3.5" /> },
+                        { id: 'clock' as const, label: 'Clock & Schedule', icon: <Clock className="h-3.5 w-3.5" /> },
+                        { id: 'format' as const, label: 'Format & Groups', icon: <Trophy className="h-3.5 w-3.5" /> },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setTournamentSubTab(tab.id)}
+                          className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
+                            tournamentSubTab === tab.id
+                              ? 'bg-gradient-to-r from-[#2563eb]/35 to-[#6366f1]/30 text-white border border-[#3ce7ff]/45'
+                              : 'text-[#a9b7eb] border border-transparent hover:bg-white/[0.05] hover:text-white'
+                          }`}
+                        >
+                          <span className={tournamentSubTab === tab.id ? 'text-[#3ce7ff]' : 'text-[#7f90cb]'}>
+                            {tab.icon}
+                          </span>
+                          <span>{tab.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeAdminSection === 'players' && (
+                    <div className="mt-4 pt-3 border-t border-[#3ce7ff]/14 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                      {[
+                        { id: 'roster' as const, label: 'Roster & Registration', icon: <Users className="h-3.5 w-3.5" /> },
+                        { id: 'stats' as const, label: 'Player & Team Statistics', icon: <BarChart3 className="h-3.5 w-3.5" /> },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setPlayersSubTab(tab.id)}
+                          className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
+                            playersSubTab === tab.id
+                              ? 'bg-gradient-to-r from-[#2563eb]/35 to-[#6366f1]/30 text-white border border-[#3ce7ff]/45'
+                              : 'text-[#a9b7eb] border border-transparent hover:bg-white/[0.05] hover:text-white'
+                          }`}
+                        >
+                          <span className={playersSubTab === tab.id ? 'text-[#3ce7ff]' : 'text-[#7f90cb]'}>
+                            {tab.icon}
+                          </span>
+                          <span>{tab.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeAdminSection === 'content' && (
+                    <div className="mt-4 pt-3 border-t border-[#3ce7ff]/14 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                      {[
+                        { id: 'media' as const, label: 'Graphics & Image Exports', icon: <ImageIcon className="h-3.5 w-3.5" /> },
+                        { id: 'announcements' as const, label: 'Tournament Announcements', icon: <Megaphone className="h-3.5 w-3.5" /> },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setContentSubTab(tab.id)}
+                          className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
+                            contentSubTab === tab.id
+                              ? 'bg-gradient-to-r from-[#2563eb]/35 to-[#6366f1]/30 text-white border border-[#3ce7ff]/45'
+                              : 'text-[#a9b7eb] border border-transparent hover:bg-white/[0.05] hover:text-white'
+                          }`}
+                        >
+                          <span className={contentSubTab === tab.id ? 'text-[#3ce7ff]' : 'text-[#7f90cb]'}>
+                            {tab.icon}
+                          </span>
+                          <span>{tab.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {activeAdminSection === 'settings' && (
+                    <div className="mt-4 pt-3 border-t border-[#3ce7ff]/14 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                      {[
+                        { id: 'preferences' as const, label: 'Appearance & Feature Controls', icon: <SlidersHorizontal className="h-3.5 w-3.5" /> },
+                        { id: 'maintenance' as const, label: 'Security, Backup & Maintenance', icon: <Database className="h-3.5 w-3.5" /> },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setSettingsSubTab(tab.id)}
+                          className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer ${
+                            settingsSubTab === tab.id
+                              ? 'bg-gradient-to-r from-[#2563eb]/35 to-[#6366f1]/30 text-white border border-[#3ce7ff]/45'
+                              : 'text-[#a9b7eb] border border-transparent hover:bg-white/[0.05] hover:text-white'
+                          }`}
+                        >
+                          <span className={settingsSubTab === tab.id ? 'text-[#3ce7ff]' : 'text-[#7f90cb]'}>
+                            {tab.icon}
+                          </span>
+                          <span>{tab.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* VIEW 1: Clean Main Admin Dashboard Overview */}
+                {activeAdminSection === 'dashboard' && (
+                  <Suspense fallback={<AdminSubpageFallback />}>
+                    <AdminDashboardOverview
+                      players={players}
+                      fixtures={fixtures}
+                      results={results}
+                      isRegistrationOpen={isRegistrationOpen}
+                      tournamentFormat={tournamentFormat}
+                      tournamentSettings={tournamentSettings}
+                      clockConfig={clockDraft}
+                      totalMatchdays={totalMatchdays}
+                      nextPendingMatchday={nextPendingInfo}
+                      isCloudSignedIn={isCloudSignedIn}
+                      isCloudAdminVerified={isCloudAdminVerified}
+                      hasPendingCloudSync={hasPendingCloudSync}
+                      isPublishingCloud={isPublishingCloud}
+                      publishFeedback={publishFeedback}
+                      onPublishCloudNow={handlePublishCloudClick}
+                      onOpenAuthModal={onOpenAuthModal}
+                      onNavigateSection={navigateAdmin}
+                      onOpenRegisterPlayer={onOpenRegisterPlayer}
+                      onToggleRegistration={onToggleRegistration}
+                      onExportData={onExportData}
+                      onSelectPlayer={onSelectPlayer}
+                      onQuickScoreFixture={handleQuickScoreFixture}
+                    />
+                  </Suspense>
+                )}
+
+              {/* VIEW 5A: Advanced Settings — Appearance & Feature Controls */}
+              {activeAdminSection === 'settings' &&
+                settingsSubTab === 'preferences' &&
+                onSaveTournamentSettings && (
+                  <Suspense fallback={<AdminSubpageFallback />}>
+                    <TournamentSettingsCenter
+                      savedSettings={tournamentSettings}
+                      tournamentFormat={tournamentFormat}
+                      totalGeneratedMatchdays={totalMatchdays}
+                      players={players}
+                      fixtures={fixtures}
+                      isCloudSignedIn={isCloudSignedIn}
+                      isCloudAdminVerified={isCloudAdminVerified}
+                      currentUserEmail={currentUserEmail}
+                      onOpenAuthModal={onOpenAuthModal}
+                      onSaveSettings={onSaveTournamentSettings}
+                      onToast={onToast}
+                    />
+                  </Suspense>
+                )}
+
+              {/* VIEW 3A: Players & Teams — Player Roster & Registration Management */}
+              {activeAdminSection === 'players' && playersSubTab === 'roster' && (
             <section id="admin-roster" className="esports-panel scroll-mt-[76px] rounded-2xl p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#3ce7ff]/20 pb-4">
                 <div>
@@ -1481,9 +2269,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const el = document.getElementById('admin-media-exporter');
-                      if (el) el.scrollIntoView({ behavior: 'smooth' });
-                      if (onToast) onToast('Navigated to Official Graphics Exporter below for Total Roster PNG!', 'info');
+                      navigateAdmin('content', 'media');
+                      if (onToast) onToast('Opened Content & Media Exporter for Total Roster PNG.', 'info');
                     }}
                     disabled={players.length === 0}
                     className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold uppercase tracking-wider transition-all border ${
@@ -1601,9 +2388,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             <button
                               type="button"
                               onClick={() => {
-                                const el = document.getElementById('admin-media-exporter');
-                                if (el) el.scrollIntoView({ behavior: 'smooth' });
-                                if (onToast) onToast(`Scroll to "New Player Reveal" below to download @${p.user}'s reveal image!`, 'info');
+                                navigateAdmin('content', 'media');
+                                if (onToast) onToast(`Opened Media Exporter to download @${p.user}'s reveal graphic.`, 'info');
                               }}
                               className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#eaff28]/50 bg-[#071056] text-[#eaff28] hover:bg-[#eaff28] hover:text-[#08104e] transition-colors"
                               title={`Download @${p.user} Player Reveal Announcement Poster`}
@@ -1731,6 +2517,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
               ))}
             </section>
+            )}
 
             {/* Delete All Players Confirmation Modal */}
             {isDeleteAllModalOpen && (
@@ -1780,7 +2567,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               </div>
             )}
 
-            {/* Suite Section 2: Tournament Structure & Playing Style */}
+            {/* VIEW 2C: Tournament Management — Format & Groups */}
+            {activeAdminSection === 'tournament' && tournamentSubTab === 'format' && (
+            <>
             <section id="admin-format" className="esports-panel scroll-mt-[76px] rounded-2xl border border-[#eaff28]/35 p-4 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#3ce7ff]/20 pb-4">
                 <div>
@@ -2553,8 +3342,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 </div>
               </div>
             )}
+            </>
+            )}
 
-            {/* Suite Section 2.5: Country Clock & Match Schedule Adjustments */}
+            {/* VIEW 2B: Tournament Management — Country Clock & Match Schedule */}
+            {activeAdminSection === 'tournament' && tournamentSubTab === 'clock' && (
             <section
               id="admin-clock-adjustments"
               className="rounded-2xl border-2 border-[#3ce7ff]/40 bg-gradient-to-b from-[#09115d] to-[#050842] p-5 sm:p-7 shadow-[0_0_35px_rgba(60,231,255,0.15)] scroll-mt-24"
@@ -3318,8 +4110,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 );
               })()}
             </section>
+            )}
 
-            {/* Suite Section 3: Matchday Score Recording */}
+            {/* VIEW 2A: Tournament Management — Matchday Score Recording */}
+            {activeAdminSection === 'tournament' && tournamentSubTab === 'results' && (
             <section id="admin-record-scores" className="esports-panel scroll-mt-[76px] rounded-2xl p-3 sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3ce7ff]/20 pb-4">
                 <div className="flex items-center gap-2">
@@ -5488,80 +6282,174 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                 )}
               </div>
             </section>
+            )}
 
-            {/* Suite Section: Tournament Stats & Deep Insights */}
-            <TournamentStatsSection
-              players={players}
-              fixtures={fixtures}
-              results={results}
-              tournamentFormat={tournamentFormat}
-              onToast={onToast}
-            />
+            {/* VIEW 3B: Players & Teams — Player & Team Statistics */}
+            {activeAdminSection === 'players' && playersSubTab === 'stats' && (
+              <Suspense fallback={<AdminSubpageFallback />}>
+                <TournamentStatsSection
+                  players={players}
+                  fixtures={fixtures}
+                  results={results}
+                  tournamentFormat={tournamentFormat}
+                  onToast={onToast}
+                />
+              </Suspense>
+            )}
 
-            {/* Suite Section: Official Graphics & Image Exporter (PNG) - Admin Only */}
-            <AdminMediaExporter
-              players={players}
-              fixtures={fixtures}
-              results={results}
-              tournamentFormat={tournamentFormat}
-              groupStageConfig={groupStageConfig}
-              onToast={onToast}
-            />
+            {/* VIEW 4A: Content & Media — Official Graphics & Image Exporter */}
+            {activeAdminSection === 'content' && contentSubTab === 'media' && (
+              <Suspense fallback={<AdminSubpageFallback />}>
+                <AdminMediaExporter
+                  players={players}
+                  fixtures={fixtures}
+                  results={results}
+                  tournamentFormat={tournamentFormat}
+                  groupStageConfig={groupStageConfig}
+                  onToast={onToast}
+                />
+              </Suspense>
+            )}
 
-            {/* Suite Section 3: Data Management & Backup */}
-            <section id="admin-data-backup" className="esports-panel scroll-mt-[76px] rounded-2xl p-4 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <h3 className="font-sports text-xl text-white">Data Management & Backup</h3>
-                  <p className="mt-1 text-xs text-[#b9c4f0]">
-                    Export tournament records to JSON, restore backups, or reset results to re-open player registration.
-                  </p>
-                </div>
+            {/* VIEW 4B: Content & Media — Tournament Announcements */}
+            {activeAdminSection === 'content' && contentSubTab === 'announcements' && (
+              <Suspense fallback={<AdminSubpageFallback />}>
+                <AdminAnnouncementsPanel
+                  savedSettings={tournamentSettings}
+                  tournamentFormat={tournamentFormat}
+                  onSaveSettings={onSaveTournamentSettings}
+                  onToast={onToast}
+                />
+              </Suspense>
+            )}
 
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onExportData}
-                    className="flex items-center gap-1.5 rounded-xl border border-[#3ce7ff]/40 bg-[#060a48] px-4 py-2 text-xs font-bold text-white transition-colors hover:border-[#3ce7ff]"
-                  >
-                    <Download className="h-4 w-4 text-[#3ce7ff]" />
-                    <span>Export JSON</span>
-                  </button>
+            {/* VIEW 5B: Advanced Settings — Security, Backup & Maintenance */}
+            {activeAdminSection === 'settings' && settingsSubTab === 'maintenance' && (
+              <div className="space-y-5">
+                {/* Security & Cloud Admin Access */}
+                <section className="esports-panel rounded-2xl p-4 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h3 className="font-sports text-xl text-white">Security &amp; Cloud Sync</h3>
+                      <p className="mt-1 text-xs text-[#b9c4f0]">
+                        Manage administrator passcode protection and Firebase cloud synchronization.
+                      </p>
+                      <p className="mt-2 text-xs font-mono text-[#9fb0e8]">
+                        Cloud Account: <span className="text-white">{currentUserEmail || 'Not signed in'}</span>
+                        {' · '}
+                        <span className={isCloudAdminVerified ? 'text-[#14e37e]' : 'text-amber-300'}>
+                          {isCloudAdminVerified ? 'Verified Admin' : 'Passcode Session'}
+                        </span>
+                        {' · '}
+                        <span className={isLoginSaved ? 'text-[#3ce7ff]' : 'text-[#8e9bd4]'}>
+                          {isLoginSaved ? 'Saved Login Active' : 'Password Asked Each Visit'}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {isLoginSaved && onForgetSavedLogin ? (
+                        <button
+                          type="button"
+                          onClick={onForgetSavedLogin}
+                          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-200 hover:border-amber-300 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <Lock className="h-4 w-4 text-amber-300" />
+                          <span>Forget Saved Login &amp; Lock</span>
+                        </button>
+                      ) : (
+                        onSaveLogin && (
+                          <button
+                            type="button"
+                            onClick={onSaveLogin}
+                            className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#3ce7ff]/45 bg-[#3ce7ff]/15 px-4 py-2 text-xs font-bold text-[#3ce7ff] hover:bg-[#3ce7ff] hover:text-[#040836] transition-colors cursor-pointer"
+                          >
+                            <Check className="h-4 w-4" />
+                            <span>Save Login on Device</span>
+                          </button>
+                        )
+                      )}
+                      {onOpenAuthModal && (
+                        <button
+                          type="button"
+                          onClick={onOpenAuthModal}
+                          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#3ce7ff]/40 bg-[#060a48] px-4 py-2 text-xs font-bold text-white hover:border-[#3ce7ff] transition-colors cursor-pointer"
+                        >
+                          <ShieldCheck className="h-4 w-4 text-[#14e37e]" />
+                          <span>{isCloudSignedIn ? 'Manage Cloud Account' : 'Sign In with Google'}</span>
+                        </button>
+                      )}
+                      {onOpenChangePassword && (
+                        <button
+                          type="button"
+                          onClick={onOpenChangePassword}
+                          className="min-h-[40px] inline-flex items-center gap-1.5 rounded-xl border border-[#eaff28]/50 bg-[#eaff28]/15 px-4 py-2 text-xs font-bold text-[#eaff28] hover:bg-[#eaff28] hover:text-[#08104e] transition-colors cursor-pointer"
+                        >
+                          <KeyRound className="h-4 w-4" />
+                          <span>Change Admin Password</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </section>
 
-                  <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#3ce7ff]/40 bg-[#060a48] px-4 py-2 text-xs font-bold text-white transition-colors hover:border-[#3ce7ff]">
-                    <Upload className="h-4 w-4 text-[#3ce7ff]" />
-                    <span>Import JSON</span>
-                    <input
-                      type="file"
-                      accept=".json"
-                      onChange={onImportData}
-                      className="hidden"
-                    />
-                  </label>
+                {/* Data Management & Backup */}
+                <section id="admin-data-backup" className="esports-panel scroll-mt-[76px] rounded-2xl p-4 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h3 className="font-sports text-xl text-white">Data Management &amp; Backup</h3>
+                      <p className="mt-1 text-xs text-[#b9c4f0]">
+                        Export tournament records to JSON, restore backups, or reset results to re-open player registration.
+                      </p>
+                    </div>
 
-                  {onPurgeOldData && (
-                    <button
-                      type="button"
-                      onClick={onPurgeOldData}
-                      className="flex items-center gap-1.5 rounded-xl border border-[#eaff28]/60 bg-[#071360] px-4 py-2 text-xs font-bold text-[#eaff28] transition-colors hover:border-[#eaff28] hover:bg-[#eaff28]/20"
-                      title="Purges obsolete records, old member scores, and cleans database space on Firebase"
-                    >
-                      <Sparkles className="h-4 w-4 text-[#eaff28]" />
-                      <span>Purge Old Member Data on Firebase</span>
-                    </button>
-                  )}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={onExportData}
+                        className="flex items-center gap-1.5 rounded-xl border border-[#3ce7ff]/40 bg-[#060a48] px-4 py-2 text-xs font-bold text-white transition-colors hover:border-[#3ce7ff] cursor-pointer"
+                      >
+                        <Download className="h-4 w-4 text-[#3ce7ff]" />
+                        <span>Export JSON</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={onResetData}
-                    className="flex items-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-950/60 px-4 py-2 text-xs font-bold text-rose-300 transition-colors hover:border-rose-400 hover:text-white"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    <span>Reset Results (Re-Open Registration)</span>
-                  </button>
-                </div>
+                      <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#3ce7ff]/40 bg-[#060a48] px-4 py-2 text-xs font-bold text-white transition-colors hover:border-[#3ce7ff]">
+                        <Upload className="h-4 w-4 text-[#3ce7ff]" />
+                        <span>Import JSON</span>
+                        <input
+                          type="file"
+                          accept=".json"
+                          onChange={onImportData}
+                          className="hidden"
+                        />
+                      </label>
+
+                      {onPurgeOldData && (
+                        <button
+                          type="button"
+                          onClick={onPurgeOldData}
+                          className="flex items-center gap-1.5 rounded-xl border border-[#eaff28]/60 bg-[#071360] px-4 py-2 text-xs font-bold text-[#eaff28] transition-colors hover:border-[#eaff28] hover:bg-[#eaff28]/20 cursor-pointer"
+                          title="Purges obsolete records, old member scores, and cleans database space on Firebase"
+                        >
+                          <Sparkles className="h-4 w-4 text-[#eaff28]" />
+                          <span>Purge Old Member Data on Firebase</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={onResetData}
+                        className="flex items-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-950/60 px-4 py-2 text-xs font-bold text-rose-300 transition-colors hover:border-rose-400 hover:text-white cursor-pointer"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        <span>Reset Results (Re-Open Registration)</span>
+                      </button>
+                    </div>
+                  </div>
+                </section>
               </div>
-            </section>
+            )}
+              </div>
+            </div>
           </div>
         )}
       </div>

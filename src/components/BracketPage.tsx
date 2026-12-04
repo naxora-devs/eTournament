@@ -408,6 +408,10 @@ export const BracketPage: React.FC<BracketPageProps> = ({
           <img
             src={p.player?.avatarUrl}
             alt={p.player?.team || p.user}
+            width={20}
+            height={20}
+            loading="lazy"
+            decoding="async"
             className={`h-5 w-5 rounded-full object-cover shrink-0 border transition-transform ${
               p.player && onSelectPlayer ? 'group-hover/player:scale-110' : ''
             } ${
@@ -916,6 +920,10 @@ export const BracketPage: React.FC<BracketPageProps> = ({
               <img
                 src={bracketData.champion.avatarUrl}
                 alt={bracketData.champion.team}
+                width={96}
+                height={96}
+                loading="lazy"
+                decoding="async"
                 className="h-20 w-20 sm:h-24 sm:w-24 rounded-full border-4 border-[#eaff28] object-cover shadow-[0_0_25px_rgba(234,255,40,0.5)]"
                 referrerPolicy="no-referrer"
               />
@@ -1477,6 +1485,10 @@ export const BracketPage: React.FC<BracketPageProps> = ({
                         <img
                           src={homeP?.avatarUrl}
                           alt=""
+                          width={24}
+                          height={24}
+                          loading="lazy"
+                          decoding="async"
                           className={`h-6 w-6 rounded-full object-cover border ${
                             tie.home?.isWinner ? 'border-[#eaff28] ring-1 ring-[#eaff28]' : 'border-[#3ce7ff]/40'
                           }`}
@@ -1513,6 +1525,10 @@ export const BracketPage: React.FC<BracketPageProps> = ({
                         <img
                           src={awayP?.avatarUrl}
                           alt=""
+                          width={24}
+                          height={24}
+                          loading="lazy"
+                          decoding="async"
                           className={`h-6 w-6 rounded-full object-cover border ${
                             tie.away?.isWinner ? 'border-[#eaff28] ring-1 ring-[#eaff28]' : 'border-[#3ce7ff]/40'
                           }`}
@@ -1763,6 +1779,10 @@ export const BracketPage: React.FC<BracketPageProps> = ({
                       <img
                         src={selectedTie.home.player?.avatarUrl}
                         alt={selectedTie.home.player?.team || selectedTie.home.user}
+                        width={56}
+                        height={56}
+                        loading="lazy"
+                        decoding="async"
                         className="h-14 w-14 rounded-full border-2 border-[#3ce7ff] object-cover shadow-md group-hover/card:scale-105 group-hover/card:border-[#eaff28] transition-all"
                         referrerPolicy="no-referrer"
                       />
@@ -1815,6 +1835,10 @@ export const BracketPage: React.FC<BracketPageProps> = ({
                       <img
                         src={selectedTie.away.player?.avatarUrl}
                         alt={selectedTie.away.player?.team || selectedTie.away.user}
+                        width={56}
+                        height={56}
+                        loading="lazy"
+                        decoding="async"
                         className="h-14 w-14 rounded-full border-2 border-[#3ce7ff] object-cover shadow-md group-hover/card:scale-105 group-hover/card:border-[#eaff28] transition-all"
                         referrerPolicy="no-referrer"
                       />

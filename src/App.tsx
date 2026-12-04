@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   INITIAL_PLAYERS,
   generateTournamentFixtures,
@@ -36,23 +36,11 @@ import { buildSymmetricalBracket } from './utils/bracketEngine';
 import { Navbar, SectionId } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { HowItWorks } from './components/HowItWorks';
-import { FixturesSection } from './components/FixturesSection';
-import { RegisteredPlayersSection } from './components/RegisteredPlayersSection';
-import { LeagueTable } from './components/LeagueTable';
-import { GoldenBoot } from './components/GoldenBoot';
-import { RulesSection } from './components/RulesSection';
-import { BracketPage } from './components/BracketPage';
-import { AnnouncementsBanner } from './components/AnnouncementsBanner';
-import { TeamPerformanceSection } from './components/TeamPerformanceSection';
 import { Footer } from './components/Footer';
-import { AdminModal } from './components/AdminModal';
-import { PlayerModal } from './components/PlayerModal';
-import { PlayerEditModal } from './components/PlayerEditModal';
-import { AdminPage } from './components/AdminPage';
-import { ChangePasswordModal } from './components/ChangePasswordModal';
+import type { AdminSectionId, AdminSubTabId } from './components/AdminDashboardOverview';
 import { ToastContainer, ToastMessage } from './components/Toast';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { ConfirmDialog } from './components/EsportsUI';
+import { ConfirmDialog, FixturesLoadingSkeleton } from './components/EsportsUI';
 import {
   subscribeTournamentData,
   saveTournamentDataToFirestore,
@@ -76,7 +64,66 @@ import {
   AppUserProfile,
 } from './lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
-import { UserProfileModal } from './components/UserProfileModal';
+
+// Code-split below-the-fold sections, admin-only pages, and on-demand modals
+const FixturesSection = lazy(() =>
+  import('./components/FixturesSection').then((m) => ({ default: m.FixturesSection }))
+);
+const RegisteredPlayersSection = lazy(() =>
+  import('./components/RegisteredPlayersSection').then((m) => ({
+    default: m.RegisteredPlayersSection,
+  }))
+);
+const LeagueTable = lazy(() =>
+  import('./components/LeagueTable').then((m) => ({ default: m.LeagueTable }))
+);
+const GoldenBoot = lazy(() =>
+  import('./components/GoldenBoot').then((m) => ({ default: m.GoldenBoot }))
+);
+const RulesSection = lazy(() =>
+  import('./components/RulesSection').then((m) => ({ default: m.RulesSection }))
+);
+const BracketPage = lazy(() =>
+  import('./components/BracketPage').then((m) => ({ default: m.BracketPage }))
+);
+const AnnouncementsBanner = lazy(() =>
+  import('./components/AnnouncementsBanner').then((m) => ({ default: m.AnnouncementsBanner }))
+);
+const TeamPerformanceSection = lazy(() =>
+  import('./components/TeamPerformanceSection').then((m) => ({
+    default: m.TeamPerformanceSection,
+  }))
+);
+const AdminPage = lazy(() =>
+  import('./components/AdminPage').then((m) => ({ default: m.AdminPage }))
+);
+const AdminModal = lazy(() =>
+  import('./components/AdminModal').then((m) => ({ default: m.AdminModal }))
+);
+const PlayerModal = lazy(() =>
+  import('./components/PlayerModal').then((m) => ({ default: m.PlayerModal }))
+);
+const PlayerEditModal = lazy(() =>
+  import('./components/PlayerEditModal').then((m) => ({ default: m.PlayerEditModal }))
+);
+const ChangePasswordModal = lazy(() =>
+  import('./components/ChangePasswordModal').then((m) => ({ default: m.ChangePasswordModal }))
+);
+const UserProfileModal = lazy(() =>
+  import('./components/UserProfileModal').then((m) => ({ default: m.UserProfileModal }))
+);
+
+const SectionSuspenseFallback: React.FC<{ label?: string }> = ({ label = 'Loading section' }) => (
+  <div
+    className="mx-auto max-w-6xl px-2.5 sm:px-4 py-6"
+    role="status"
+    aria-label={label}
+  >
+    <div className="rounded-2xl esports-panel overflow-hidden">
+      <FixturesLoadingSkeleton />
+    </div>
+  </div>
+);
 
 const STORAGE_KEY_PLAYERS = 'efootball_tournament_players_v3';
 const STORAGE_KEY_RESULTS = 'efootball_tournament_results_v3';
@@ -87,6 +134,32 @@ const STORAGE_KEY_MATCH_CLOCK = 'efootball_match_clock_config_v1';
 const STORAGE_KEY_REGISTRATION_ENDED = 'efootball_registration_ended_v1';
 const STORAGE_KEY_DELETED_IDS = 'efootball_deleted_result_ids_v1';
 const STORAGE_KEY_RESET_AT = 'efootball_results_reset_at_v1';
+const STORAGE_KEY_SAVED_LOGIN = 'efootball_admin_saved_login_v1';
+
+function createSavedLoginToken(passcode: string): string {
+  const input = `etournament_hub_device_trust::${passcode.trim()}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < input.length; i++) {
+    const c = input.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16)}-${(h2 >>> 0).toString(16)}`;
+}
+
+function hasValidSavedAdminLogin(passcode: string): boolean {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_SAVED_LOGIN);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { token?: string };
+    return Boolean(parsed?.token && parsed.token === createSavedLoginToken(passcode));
+  } catch {
+    return false;
+  }
+}
 
 export default function App() {
   // Active navigation section: tracks current section on page
@@ -121,10 +194,6 @@ export default function App() {
     return DEFAULT_GROUP_CONFIG;
   });
 
-  // Admin authentication state: NEVER stored in localStorage!
-  // Always asks password when quitting/reopening, refreshing, or navigating away.
-  const [isAdmin, setIsAdmin] = useState<boolean>(false);
-
   // Admin passcode state (can be changed via 2-step verification)
   const [adminPasscode, setAdminPasscode] = useState<string>(() => {
     try {
@@ -133,7 +202,38 @@ export default function App() {
     } catch (e) {}
     return ADMIN_PASSCODE;
   });
+
+  // Saved admin login on this device (stores only a salted hash token, never plaintext password)
+  const [isAdminLoginSaved, setIsAdminLoginSaved] = useState<boolean>(() => {
+    try {
+      const savedPass = localStorage.getItem(STORAGE_KEY_PASSCODE) || ADMIN_PASSCODE;
+      return hasValidSavedAdminLogin(savedPass);
+    } catch {
+      return false;
+    }
+  });
+
+  // Admin authentication state: unlocked automatically when user opted into Save Login on this device
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
+    try {
+      const savedPass = localStorage.getItem(STORAGE_KEY_PASSCODE) || ADMIN_PASSCODE;
+      return hasValidSavedAdminLogin(savedPass);
+    } catch {
+      return false;
+    }
+  });
   const [isChangePasswordModalOpen, setIsChangePasswordModalOpen] = useState(false);
+
+  // If the admin passcode changes (e.g. synced from another device), revoke any stale saved login
+  useEffect(() => {
+    if (isAdminLoginSaved && !hasValidSavedAdminLogin(adminPasscode)) {
+      try {
+        localStorage.removeItem(STORAGE_KEY_SAVED_LOGIN);
+      } catch {}
+      setIsAdminLoginSaved(false);
+      setIsAdmin(false);
+    }
+  }, [adminPasscode, isAdminLoginSaved]);
 
   // Players state (customizable before matches begin)
   const [basePlayers, setBasePlayers] = useState<Player[]>(() => {
@@ -187,6 +287,11 @@ export default function App() {
   const [activeFixtureToEdit, setActiveFixtureToEdit] = useState<{
     fixture: Fixture;
     existingResult?: MatchResult;
+  } | null>(null);
+  const [adminNavigationIntent, setAdminNavigationIntent] = useState<{
+    section: AdminSectionId;
+    subTab?: AdminSubTabId;
+    nonce: number;
   } | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -764,11 +869,13 @@ export default function App() {
       applyRemoteState(data, 'firestore');
     });
 
-    // 2. Check /api/tournament when running with Express backend (skip on static GitHub Pages host)
+    // 2. Single startup fallback check to /api/tournament when running with Express backend
+    // (skip on static GitHub Pages host; avoid continuous 10s polling once Firestore real-time stream is active)
     const isGitHubPages =
       typeof window !== 'undefined' && window.location.hostname.endsWith('github.io');
     const fetchServerBackup = () => {
       if (isGitHubPages) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       fetch('/api/tournament')
         .then((res) => {
           if (!res.ok) throw new Error('Server backup unavailable');
@@ -790,12 +897,21 @@ export default function App() {
     };
 
     fetchServerBackup();
-    const serverPoll = isGitHubPages ? null : setInterval(fetchServerBackup, 10_000);
+    // Only retry backup fetch gently if Firestore has not yet delivered live data
+    const serverFallbackPoll = isGitHubPages
+      ? null
+      : setInterval(() => {
+          if (hasFirestoreDataRef.current) {
+            if (serverFallbackPoll) clearInterval(serverFallbackPoll);
+            return;
+          }
+          fetchServerBackup();
+        }, 30_000);
 
     return () => {
       isMounted = false;
       unsubscribe();
-      if (serverPoll) clearInterval(serverPoll);
+      if (serverFallbackPoll) clearInterval(serverFallbackPoll);
     };
   }, []);
 
@@ -1082,8 +1198,8 @@ export default function App() {
 
   // Section navigation helper
   const handleNavigateSection = (section: SectionId) => {
-    if (activeSection === 'admin' && section !== 'admin') {
-      setIsAdmin(false); // auto-lock when clicking away from admin
+    if (activeSection === 'admin' && section !== 'admin' && !isAdminLoginSaved) {
+      setIsAdmin(false); // auto-lock when clicking away unless Save Login is enabled
     }
     setActiveSection(section);
 
@@ -1159,6 +1275,31 @@ export default function App() {
     addToast('Owner verified desk unlocked! You can now manage registrations, profiles & scores.');
     handleNavigateSection('admin');
   };
+
+  const handleSaveAdminLogin = useCallback(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_SAVED_LOGIN,
+        JSON.stringify({
+          token: createSavedLoginToken(adminPasscode),
+          savedAt: new Date().toISOString(),
+        })
+      );
+      setIsAdminLoginSaved(true);
+      addToast('Admin login saved on this device! You will not be asked for the password next time.');
+    } catch {
+      addToast('Could not save login in browser storage.', 'error');
+    }
+  }, [adminPasscode, addToast]);
+
+  const handleForgetSavedAdminLogin = useCallback(() => {
+    try {
+      localStorage.removeItem(STORAGE_KEY_SAVED_LOGIN);
+    } catch {}
+    setIsAdminLoginSaved(false);
+    setIsAdmin(false);
+    addToast('Saved admin login cleared and Admin desk locked.', 'info');
+  }, [addToast]);
 
   // Player Registration & Profile Edit handlers
   const handleOpenRegisterPlayer = () => {
@@ -1602,7 +1743,9 @@ export default function App() {
     setAdminPasscode(newPass);
     try {
       localStorage.setItem(STORAGE_KEY_PASSCODE, newPass);
+      localStorage.removeItem(STORAGE_KEY_SAVED_LOGIN);
     } catch (e) {}
+    setIsAdminLoginSaved(false);
     addToast('Administrator password updated! Use your new password for all future logins.');
   };
 
@@ -1692,74 +1835,62 @@ export default function App() {
 
       <main className="relative z-10 w-full max-w-full mx-auto">
         {activeSection === 'admin' ? (
-          <div className="py-3 sm:py-5">
-            {/* Top Bar for Dedicated Admin View */}
-            <div className="mx-auto max-w-6xl px-2.5 sm:px-4 mb-3 sm:mb-4">
-              <div className="esports-panel flex flex-wrap items-center justify-between gap-2.5 rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3">
-                <button
-                  type="button"
-                  onClick={() => handleNavigateSection('hub')}
-                  className="min-h-[40px] flex items-center gap-2 rounded-xl border border-[#3ce7ff]/40 bg-[#050a3e] px-3.5 py-2 text-xs font-bold text-[#3ce7ff] transition-colors hover:bg-[#3ce7ff] hover:text-[#050842] cursor-pointer"
-                >
-                  <span>← Back to Tournament Hub</span>
-                </button>
-                <div className="flex items-center gap-2 text-xs text-[#b9c4f0]">
-                  <span className="font-semibold">Tournament Management Portal</span>
-                  {isAdmin && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/50 bg-emerald-950/70 px-2.5 py-0.5 text-[10px] font-extrabold text-emerald-300">
-                      Owner Active
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Administrator Section */}
-            <AdminPage
-              isAdmin={isAdmin}
-              isCloudSignedIn={Boolean(currentUser?.uid)}
-              isCloudAdminVerified={isCloudAdminVerified}
-              currentUserEmail={currentUser?.email ?? null}
-              hasPendingCloudSync={hasPendingCloudSync}
-              onPublishCloudNow={handlePublishCloudNow}
-              onOpenAuthModal={() => setIsAuthModalOpen(true)}
-              activePasscode={adminPasscode}
-              players={calculatedPlayers}
-              fixtures={tournamentFixtures}
-              results={results}
-              isRegistrationOpen={isRegistrationOpen}
-              tournamentFormat={tournamentFormat}
-              groupStageConfig={groupStageConfig}
-              tournamentSettings={tournamentSettings}
-              onSaveTournamentSettings={handleSaveTournamentSettings}
-              showCountdown={showCountdown}
-              countdownTargetDate={countdownTargetDate}
-              matchClockConfig={matchClockConfig}
-              activeFixtureToEdit={activeFixtureToEdit}
-              onClearActiveFixture={() => setActiveFixtureToEdit(null)}
-              onAdminLogin={() => {
-                setIsAdmin(true);
-                addToast('Owner verified desk unlocked!');
-              }}
-              onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
-              onOpenRegisterPlayer={handleOpenRegisterPlayer}
-              onOpenEditPlayer={handleOpenEditPlayer}
-              onDeleteAllPlayers={handleDeleteAllPlayers}
-              onSaveResult={handleSaveResult}
-              onDeleteResult={handleDeleteResult}
-              onResetData={handleResetData}
-              onExportData={handleExportData}
-              onImportData={handleImportData}
-              onGenerateMatches={handleGenerateMatches}
-              onUpdateGroupConfig={handleUpdateGroupConfig}
-              onToggleShowCountdown={handleToggleCountdown}
-              onUpdateCountdownTarget={handleUpdateCountdownTarget}
-              onUpdateMatchClockConfig={handleUpdateMatchClockConfig}
-              onPurgeOldData={handlePurgeOldMemberData}
-              onToast={addToast}
-              onSelectPlayer={(player) => setSelectedPlayer(player)}
-              onToggleRegistration={handleToggleRegistration}
-            />
+          <div className="py-2 sm:py-4">
+            {/* Administrator Section (lazy-loaded only when Admin view is opened) */}
+            <Suspense fallback={<SectionSuspenseFallback label="Loading Administrator Dashboard" />}>
+              <AdminPage
+                isAdmin={isAdmin}
+                isLoginSaved={isAdminLoginSaved}
+                onSaveLogin={handleSaveAdminLogin}
+                onForgetSavedLogin={handleForgetSavedAdminLogin}
+                isCloudSignedIn={Boolean(currentUser?.uid)}
+                isCloudAdminVerified={isCloudAdminVerified}
+                currentUserEmail={currentUser?.email ?? null}
+                currentUserDisplayName={currentUser?.displayName ?? null}
+                currentUserPhotoUrl={currentUser?.photoURL ?? null}
+                onBackToHub={() => handleNavigateSection('hub')}
+                hasPendingCloudSync={hasPendingCloudSync}
+                onPublishCloudNow={handlePublishCloudNow}
+                onOpenAuthModal={() => setIsAuthModalOpen(true)}
+                activePasscode={adminPasscode}
+                players={calculatedPlayers}
+                fixtures={tournamentFixtures}
+                results={results}
+                isRegistrationOpen={isRegistrationOpen}
+                tournamentFormat={tournamentFormat}
+                groupStageConfig={groupStageConfig}
+                tournamentSettings={tournamentSettings}
+                onSaveTournamentSettings={handleSaveTournamentSettings}
+                showCountdown={showCountdown}
+                countdownTargetDate={countdownTargetDate}
+                matchClockConfig={matchClockConfig}
+                activeFixtureToEdit={activeFixtureToEdit}
+                onClearActiveFixture={() => setActiveFixtureToEdit(null)}
+                onAdminLogin={() => {
+                  setIsAdmin(true);
+                  addToast('Owner verified desk unlocked!');
+                }}
+                onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
+                onOpenRegisterPlayer={handleOpenRegisterPlayer}
+                onOpenEditPlayer={handleOpenEditPlayer}
+                onDeleteAllPlayers={handleDeleteAllPlayers}
+                onSaveResult={handleSaveResult}
+                onDeleteResult={handleDeleteResult}
+                onResetData={handleResetData}
+                onExportData={handleExportData}
+                onImportData={handleImportData}
+                onGenerateMatches={handleGenerateMatches}
+                onUpdateGroupConfig={handleUpdateGroupConfig}
+                onToggleShowCountdown={handleToggleCountdown}
+                onUpdateCountdownTarget={handleUpdateCountdownTarget}
+                onUpdateMatchClockConfig={handleUpdateMatchClockConfig}
+                onPurgeOldData={handlePurgeOldMemberData}
+                onToast={addToast}
+                onSelectPlayer={(player) => setSelectedPlayer(player)}
+                onToggleRegistration={handleToggleRegistration}
+                navigationIntent={adminNavigationIntent}
+              />
+            </Suspense>
           </div>
         ) : (
           <>
@@ -1777,7 +1908,14 @@ export default function App() {
               countdownTargetDate={countdownTargetDate}
               matchClockConfig={matchClockConfig}
               isAdmin={isAdmin}
-              onNavigateToAdminClock={() => handleNavigateSection('admin')}
+              onNavigateToAdminClock={() => {
+                setAdminNavigationIntent({
+                  section: 'tournament',
+                  subTab: 'clock',
+                  nonce: Date.now(),
+                });
+                handleNavigateSection('admin');
+              }}
               onToggleShowCountdown={handleToggleCountdown}
               onScrollToFixtures={() => handleNavigateSection('fixtures')}
               onScrollToTable={() =>
@@ -1793,25 +1931,29 @@ export default function App() {
             {/* Optional Tournament Announcements Banner (Admin-controlled, off by default) */}
             {tournamentSettings.enableAnnouncements &&
               tournamentSettings.announcements.length > 0 && (
-                <AnnouncementsBanner announcements={tournamentSettings.announcements} />
+                <Suspense fallback={null}>
+                  <AnnouncementsBanner announcements={tournamentSettings.announcements} />
+                </Suspense>
               )}
 
             {/* When registration is open, keep Current Registered Players prominently at the top */}
             {isRegistrationOpen && (
               <>
-                <RegisteredPlayersSection
-                  players={calculatedPlayers}
-                  fixtures={tournamentFixtures}
-                  results={results}
-                  tournamentFormat={tournamentFormat}
-                  isRegistrationOpen={isRegistrationOpen}
-                  isAdmin={isAdmin}
-                  resultsCount={results.length}
-                  onOpenRegisterPlayer={handleOpenRegisterPlayer}
-                  onSelectPlayer={(player) => setSelectedPlayer(player)}
-                  onToggleRegistration={handleToggleRegistration}
-                  onToast={addToast}
-                />
+                <Suspense fallback={<SectionSuspenseFallback label="Loading players" />}>
+                  <RegisteredPlayersSection
+                    players={calculatedPlayers}
+                    fixtures={tournamentFixtures}
+                    results={results}
+                    tournamentFormat={tournamentFormat}
+                    isRegistrationOpen={isRegistrationOpen}
+                    isAdmin={isAdmin}
+                    resultsCount={results.length}
+                    onOpenRegisterPlayer={handleOpenRegisterPlayer}
+                    onSelectPlayer={(player) => setSelectedPlayer(player)}
+                    onToggleRegistration={handleToggleRegistration}
+                    onToast={addToast}
+                  />
+                </Suspense>
 
                 {/* How The Challenge Works */}
                 <HowItWorks />
@@ -1819,93 +1961,105 @@ export default function App() {
             )}
 
             {/* Fixtures & Results (Immediately below Hero once registration has ended) */}
-            <FixturesSection
-              fixtures={tournamentFixtures}
-              results={results}
-              players={calculatedPlayers}
-              isAdmin={isAdmin}
-              isRegistrationOpen={isRegistrationOpen}
-              tournamentFormat={tournamentFormat}
-              config={groupStageConfig}
-              settings={tournamentSettings}
-              onSelectFixtureToRecord={handleSelectFixtureToRecord}
-              onDeleteResult={handleDeleteResult}
-              onNavigateToBracket={() => handleNavigateSection('bracket')}
-              onSelectPlayer={(player) => setSelectedPlayer(player)}
-              onToggleRegistration={handleToggleRegistration}
-            />
+            <Suspense fallback={<SectionSuspenseFallback label="Loading fixtures" />}>
+              <FixturesSection
+                fixtures={tournamentFixtures}
+                results={results}
+                players={calculatedPlayers}
+                isAdmin={isAdmin}
+                isRegistrationOpen={isRegistrationOpen}
+                tournamentFormat={tournamentFormat}
+                config={groupStageConfig}
+                settings={tournamentSettings}
+                onSelectFixtureToRecord={handleSelectFixtureToRecord}
+                onDeleteResult={handleDeleteResult}
+                onNavigateToBracket={() => handleNavigateSection('bracket')}
+                onSelectPlayer={(player) => setSelectedPlayer(player)}
+                onToggleRegistration={handleToggleRegistration}
+              />
+            </Suspense>
 
             {/* Knockout Stage Bracket & Graphics Section */}
             {(tournamentFormat === 'knockout' ||
               tournamentFormat === 'group_knockout' ||
               tournamentFormat === 'knockout_cup' ||
               tournamentFormat === 'group_stage') && (
-              <BracketPage
-                players={calculatedPlayers}
-                results={results}
-                fixtures={tournamentFixtures}
-                tournamentFormat={tournamentFormat}
-                config={groupStageConfig}
-                settings={tournamentSettings}
-                isAdmin={isAdmin}
-                isRegistrationOpen={isRegistrationOpen}
-                onSelectFixtureToRecord={handleSelectFixtureToRecord}
-                onSelectPlayer={(player) => setSelectedPlayer(player)}
-                onToast={addToast}
-                onToggleRegistration={handleToggleRegistration}
-              />
+              <Suspense fallback={<SectionSuspenseFallback label="Loading knockout bracket" />}>
+                <BracketPage
+                  players={calculatedPlayers}
+                  results={results}
+                  fixtures={tournamentFixtures}
+                  tournamentFormat={tournamentFormat}
+                  config={groupStageConfig}
+                  settings={tournamentSettings}
+                  isAdmin={isAdmin}
+                  isRegistrationOpen={isRegistrationOpen}
+                  onSelectFixtureToRecord={handleSelectFixtureToRecord}
+                  onSelectPlayer={(player) => setSelectedPlayer(player)}
+                  onToast={addToast}
+                  onToggleRegistration={handleToggleRegistration}
+                />
+              </Suspense>
             )}
 
             {/* League / Group Standings Table (hidden in direct Knockout format or when disabled by Admin) */}
             {tournamentSettings.enableAutoStandings !== false &&
               tournamentFormat !== 'knockout' &&
               tournamentFormat !== 'knockout_cup' && (
-                <LeagueTable
-                  players={calculatedPlayers}
-                  results={results}
-                  tournamentFormat={tournamentFormat}
-                  config={groupStageConfig}
-                  settings={tournamentSettings}
-                  onSelectPlayer={(player) => setSelectedPlayer(player)}
-                />
+                <Suspense fallback={<SectionSuspenseFallback label="Loading standings" />}>
+                  <LeagueTable
+                    players={calculatedPlayers}
+                    results={results}
+                    tournamentFormat={tournamentFormat}
+                    config={groupStageConfig}
+                    settings={tournamentSettings}
+                    onSelectPlayer={(player) => setSelectedPlayer(player)}
+                  />
+                </Suspense>
               )}
 
             {/* Optional Team Performance Statistics Section (Admin-controlled, off by default) */}
             {tournamentSettings.enableTeamPerformanceStats && (
-              <TeamPerformanceSection
-                players={calculatedPlayers}
-                results={results}
-                onSelectPlayer={(player) => setSelectedPlayer(player)}
-                showGoalDifference={tournamentSettings.showGoalDifference !== false}
-                showWDLStats={tournamentSettings.showWDLStats !== false}
-              />
+              <Suspense fallback={<SectionSuspenseFallback label="Loading team stats" />}>
+                <TeamPerformanceSection
+                  players={calculatedPlayers}
+                  results={results}
+                  onSelectPlayer={(player) => setSelectedPlayer(player)}
+                  showGoalDifference={tournamentSettings.showGoalDifference !== false}
+                  showWDLStats={tournamentSettings.showWDLStats !== false}
+                />
+              </Suspense>
             )}
 
             {/* Golden Boot Top Scorer Showcase (Admin-toggleable) */}
             {tournamentSettings.enableTopScorersLeaderboard !== false && (
-              <GoldenBoot
-                players={calculatedPlayers}
-                results={results}
-                onSelectPlayer={(player) => setSelectedPlayer(player)}
-              />
+              <Suspense fallback={null}>
+                <GoldenBoot
+                  players={calculatedPlayers}
+                  results={results}
+                  onSelectPlayer={(player) => setSelectedPlayer(player)}
+                />
+              </Suspense>
             )}
 
             {/* When registration has ended, display Current Registered Players below active matches & bracket (still accessible via Navbar Players tab) */}
             {!isRegistrationOpen && (
               <>
-                <RegisteredPlayersSection
-                  players={calculatedPlayers}
-                  fixtures={tournamentFixtures}
-                  results={results}
-                  tournamentFormat={tournamentFormat}
-                  isRegistrationOpen={isRegistrationOpen}
-                  isAdmin={isAdmin}
-                  resultsCount={results.length}
-                  onOpenRegisterPlayer={handleOpenRegisterPlayer}
-                  onSelectPlayer={(player) => setSelectedPlayer(player)}
-                  onToggleRegistration={handleToggleRegistration}
-                  onToast={addToast}
-                />
+                <Suspense fallback={<SectionSuspenseFallback label="Loading players" />}>
+                  <RegisteredPlayersSection
+                    players={calculatedPlayers}
+                    fixtures={tournamentFixtures}
+                    results={results}
+                    tournamentFormat={tournamentFormat}
+                    isRegistrationOpen={isRegistrationOpen}
+                    isAdmin={isAdmin}
+                    resultsCount={results.length}
+                    onOpenRegisterPlayer={handleOpenRegisterPlayer}
+                    onSelectPlayer={(player) => setSelectedPlayer(player)}
+                    onToggleRegistration={handleToggleRegistration}
+                    onToast={addToast}
+                  />
+                </Suspense>
 
                 {/* How The Challenge Works */}
                 <HowItWorks />
@@ -1913,7 +2067,9 @@ export default function App() {
             )}
 
             {/* Rules & Fair Play */}
-            <RulesSection />
+            <Suspense fallback={null}>
+              <RulesSection />
+            </Suspense>
           </>
         )}
       </main>
@@ -1924,57 +2080,77 @@ export default function App() {
         onNavigateSection={handleNavigateSection}
       />
 
-      {/* Modals */}
-      <AdminModal
-        isOpen={isAdminModalOpen}
-        activePasscode={adminPasscode}
-        onClose={() => setIsAdminModalOpen(false)}
-        onSuccess={handleAdminSuccess}
-        onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
-      />
+      {/* Modals (lazy-loaded & mounted only when opened so zero JS is fetched upfront) */}
+      {isAdminModalOpen && (
+        <Suspense fallback={null}>
+          <AdminModal
+            isOpen={isAdminModalOpen}
+            activePasscode={adminPasscode}
+            onClose={() => setIsAdminModalOpen(false)}
+            onSuccess={handleAdminSuccess}
+            onOpenChangePassword={() => setIsChangePasswordModalOpen(true)}
+          />
+        </Suspense>
+      )}
 
-      <ChangePasswordModal
-        isOpen={isChangePasswordModalOpen}
-        onClose={() => setIsChangePasswordModalOpen(false)}
-        onPasswordChanged={handlePasswordChanged}
-      />
+      {isChangePasswordModalOpen && (
+        <Suspense fallback={null}>
+          <ChangePasswordModal
+            isOpen={isChangePasswordModalOpen}
+            onClose={() => setIsChangePasswordModalOpen(false)}
+            onPasswordChanged={handlePasswordChanged}
+          />
+        </Suspense>
+      )}
 
-      <PlayerModal
-        player={selectedPlayer}
-        players={calculatedPlayers}
-        results={results}
-        fixtures={tournamentFixtures}
-        isAdmin={isAdmin}
-        isRegistrationOpen={isRegistrationOpen}
-        tournamentFormat={tournamentFormat}
-        settings={tournamentSettings}
-        onClose={() => setSelectedPlayer(null)}
-        onOpenEditPlayer={handleOpenEditPlayer}
-        onSelectPlayer={(player) => setSelectedPlayer(player)}
-      />
+      {selectedPlayer && (
+        <Suspense fallback={null}>
+          <PlayerModal
+            player={selectedPlayer}
+            players={calculatedPlayers}
+            results={results}
+            fixtures={tournamentFixtures}
+            isAdmin={isAdmin}
+            isRegistrationOpen={isRegistrationOpen}
+            tournamentFormat={tournamentFormat}
+            settings={tournamentSettings}
+            onClose={() => setSelectedPlayer(null)}
+            onOpenEditPlayer={handleOpenEditPlayer}
+            onSelectPlayer={(player) => setSelectedPlayer(player)}
+          />
+        </Suspense>
+      )}
 
-      <PlayerEditModal
-        isOpen={isPlayerEditModalOpen}
-        playerToEdit={playerToEdit}
-        isRegistrationOpen={isRegistrationOpen}
-        onClose={() => {
-          setIsPlayerEditModalOpen(false);
-          setPlayerToEdit(null);
-        }}
-        onSavePlayer={handleSavePlayer}
-        onDeletePlayer={handleDeletePlayer}
-      />
+      {isPlayerEditModalOpen && (
+        <Suspense fallback={null}>
+          <PlayerEditModal
+            isOpen={isPlayerEditModalOpen}
+            playerToEdit={playerToEdit}
+            isRegistrationOpen={isRegistrationOpen}
+            onClose={() => {
+              setIsPlayerEditModalOpen(false);
+              setPlayerToEdit(null);
+            }}
+            onSavePlayer={handleSavePlayer}
+            onDeletePlayer={handleDeletePlayer}
+          />
+        </Suspense>
+      )}
 
       {/* Google Sign-In & Firestore User Profile Modal */}
-      <UserProfileModal
-        isOpen={isAuthModalOpen}
-        currentUser={currentUser}
-        players={calculatedPlayers}
-        showCountdown={showCountdown}
-        onToggleShowCountdown={handleToggleCountdown}
-        onClose={() => setIsAuthModalOpen(false)}
-        onUserUpdated={(updated) => setCurrentUser(updated)}
-      />
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <UserProfileModal
+            isOpen={isAuthModalOpen}
+            currentUser={currentUser}
+            players={calculatedPlayers}
+            showCountdown={showCountdown}
+            onToggleShowCountdown={handleToggleCountdown}
+            onClose={() => setIsAuthModalOpen(false)}
+            onUserUpdated={(updated) => setCurrentUser(updated)}
+          />
+        </Suspense>
+      )}
 
       {/* Reset All Results Confirmation Dialog */}
       <ConfirmDialog

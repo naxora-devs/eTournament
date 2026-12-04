@@ -1,5 +1,3 @@
-import { toPng } from 'html-to-image';
-
 export interface ExportImageOptions {
   fileName?: string;
   pixelRatio?: number;
@@ -14,8 +12,9 @@ let cachedFontEmbedCSS: string | null = null;
 
 async function getFontEmbedCSS(): Promise<string> {
   if (cachedFontEmbedCSS !== null) return cachedFontEmbedCSS;
+  const fontUrl = `${import.meta.env.BASE_URL || './'}fonts/eFootballStencil-Regular.woff2`;
   try {
-    const res = await fetch('/fonts/eFootballStencil-Regular.woff2');
+    const res = await fetch(fontUrl);
     const buffer = await res.arrayBuffer();
     let binary = '';
     const bytes = new Uint8Array(buffer);
@@ -43,7 +42,7 @@ async function getFontEmbedCSS(): Promise<string> {
     return `
       @font-face {
         font-family: 'eFootballStencil-Regular';
-        src: url('/fonts/eFootballStencil-Regular.woff2') format('woff2');
+        src: url('${fontUrl}') format('woff2');
       }
     `;
   }
@@ -52,6 +51,7 @@ async function getFontEmbedCSS(): Promise<string> {
 /**
  * Robustly renders an HTMLElement to a PNG data URL.
  * Automatically embeds the eFootball Stencil font as a data URI into the foreignObject SVG.
+ * Lazily loads html-to-image on demand so initial page loads stay fast on mobile.
  */
 export async function exportElementToPng(
   element: HTMLElement,
@@ -71,7 +71,10 @@ export async function exportElementToPng(
     // Ignore font readiness error
   }
 
-  const fontEmbedCSS = await getFontEmbedCSS();
+  const [{ toPng }, fontEmbedCSS] = await Promise.all([
+    import('html-to-image'),
+    getFontEmbedCSS(),
+  ]);
 
   try {
     return await toPng(element, {

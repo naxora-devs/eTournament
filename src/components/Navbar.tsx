@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { AppUserProfile } from '../lib/firebase';
 import { TournamentFormat } from '../types/tournament';
-import { EFootballLogo } from './EFootballLogo';
+import { EFootballLogo, ETournamentHeaderLogo } from './EFootballLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export type SectionId = 'hub' | 'players' | 'fixtures' | 'bracket' | 'table' | 'rules' | 'admin';
@@ -108,20 +108,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => onNavigateSection('hub')}
-              className="group flex items-center gap-2 sm:gap-2.5 text-left text-white no-underline transition-transform active:scale-[0.98] shrink-0 min-w-0 cursor-pointer"
-              aria-label="Go to tournament overview"
+              className="group flex items-center gap-2 text-left text-white no-underline transition-transform active:scale-[0.98] shrink-0 min-w-0 cursor-pointer"
+              aria-label="Go to eTournament Hub overview"
             >
-              <div className="grid h-8 w-8 sm:h-9 sm:w-9 place-items-center rounded-xl border border-[#eaff28]/80 bg-gradient-to-br from-[#0d1c8c] via-[#091268] to-[#26126c] p-1 shadow-[0_0_16px_rgba(60,231,255,0.28)] transition-shadow group-hover:shadow-[0_0_22px_rgba(234,255,40,0.45)] shrink-0">
-                <EFootballLogo className="h-5 w-5 sm:h-6 sm:w-6" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-efootball-stencil m-0 text-[8px] sm:text-[9px] font-bold tracking-[0.18em] text-[#3ce7ff] truncate leading-none">
-                  ETHIOPIAN ESPORTS
-                </p>
-                <p className="font-efootball-stencil m-0 mt-0.5 text-xs sm:text-base leading-none text-white tracking-wide truncate font-bold">
-                  eFOOTBALL
-                </p>
-              </div>
+              {/* Compact mobile brand: transparent emblem + crisp wordmark */}
+              <span className="flex sm:hidden items-center gap-2 min-w-0">
+                <EFootballLogo priority size={32} className="h-8 w-8 shrink-0 drop-shadow-[0_0_10px_rgba(20,227,126,0.28)]" />
+                <span className="flex flex-col leading-none min-w-0">
+                  <span className="font-['Work_Sans',sans-serif] text-[15px] font-extrabold tracking-tight truncate">
+                    <span className="text-[#14e37e]">e</span>
+                    <span className="text-white">Tournament</span>
+                  </span>
+                  <span className="font-['Work_Sans',sans-serif] mt-0.5 text-[9px] font-extrabold tracking-[0.2em] text-[#ffc42e] uppercase">
+                    HUB
+                  </span>
+                </span>
+              </span>
+
+              {/* Tablet & desktop brand: full transparent header lockup */}
+              <span className="hidden sm:flex items-center">
+                <ETournamentHeaderLogo priority className="h-9 md:h-10 w-auto max-w-[205px] lg:max-w-[230px] drop-shadow-[0_0_14px_rgba(20,227,126,0.2)] transition-transform duration-150 group-hover:scale-[1.02]" />
+              </span>
             </button>
 
             {/* Zone 2: Desktop Single-Line Navigation Links */}
@@ -175,11 +182,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <img
                     src={currentUser.photoURL}
                     alt={currentUser.displayName || 'Account'}
+                    width={20}
+                    height={20}
+                    decoding="async"
                     className="h-5 w-5 rounded-full object-cover border border-[#3ce7ff]/70 shrink-0"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <EFootballLogo className="h-4 w-4 shrink-0" />
+                  <EFootballLogo priority size={16} className="h-4 w-4 shrink-0" />
                 )}
                 <span className="text-[11px] font-semibold hidden sm:inline max-w-[92px] truncate">
                   {currentUser?.displayName

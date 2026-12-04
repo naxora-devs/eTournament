@@ -308,8 +308,9 @@ async function startServer() {
 
     app.use(vite.middlewares);
   } else {
-    // Serve static files in production (under both /Tournamentchallenge base path and /)
+    // Serve static files in production under /eTournament, /Tournamentchallenge, and /
     const distPath = path.resolve(process.cwd(), 'dist');
+    app.use('/eTournament', express.static(distPath));
     app.use('/Tournamentchallenge', express.static(distPath));
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
