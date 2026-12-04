@@ -120,7 +120,6 @@ export const FixturesSection: React.FC<FixturesSectionProps> = ({
   });
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [showBracket, setShowBracket] = useState<boolean>(false);
-  const [expandedAccordionId, setExpandedAccordionId] = useState<string | null>(null);
 
   const playerMap = useMemo(
     () => new Map<string, Player>(players.map((p) => [p.user, p])),
@@ -161,11 +160,6 @@ export const FixturesSection: React.FC<FixturesSectionProps> = ({
       setMatchdayFilter('all');
     }
   }, [settings.enableMatchHistory, matchdayFilter]);
-
-  // Reset single-accordion expanded card if behavior changes
-  useEffect(() => {
-    setExpandedAccordionId(null);
-  }, [settings.expandableBehavior, settings.expandableMatchupCards]);
 
   const overallSummary = useMemo(() => summarizeMatchupGroups(allMatchups), [allMatchups]);
 
@@ -675,17 +669,6 @@ export const FixturesSection: React.FC<FixturesSectionProps> = ({
                         isGroupStage={isGroupStage}
                         highlightedMatchday={isSingleDay ? (matchdayFilter as number) : null}
                         settings={settings}
-                        controlledExpanded={
-                          settings.expandableBehavior === 'single_accordion'
-                            ? expandedAccordionId === matchup.id
-                            : undefined
-                        }
-                        onToggleExpand={
-                          settings.expandableBehavior === 'single_accordion'
-                            ? (id) =>
-                                setExpandedAccordionId((prev) => (prev === id ? null : id))
-                            : undefined
-                        }
                         onSelectFixtureToRecord={onSelectFixtureToRecord}
                         onSelectPlayer={onSelectPlayer}
                       />

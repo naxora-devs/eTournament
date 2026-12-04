@@ -1,11 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
   Clock,
   Edit3,
-  CheckCircle2,
-  Calendar,
   CalendarClock,
   MapPin,
   Swords,
@@ -141,49 +137,15 @@ export const MatchupCard: React.FC<MatchupCardProps> = ({
   isGroupStage = false,
   highlightedMatchday = null,
   settings = DEFAULT_TOURNAMENT_SETTINGS,
-  controlledExpanded,
-  onToggleExpand,
   onSelectFixtureToRecord,
   onSelectPlayer,
 }) => {
-  const [localExpanded, setLocalExpanded] = useState(
-    settings.expandableMatchupCards && settings.expandableBehavior === 'expanded_by_default'
-  );
-
-  // Keep default expansion state in sync when administrator updates expandableBehavior
-  useEffect(() => {
-    if (!settings.expandableMatchupCards) {
-      setLocalExpanded(false);
-    } else if (settings.expandableBehavior === 'expanded_by_default') {
-      setLocalExpanded(true);
-    } else if (settings.expandableBehavior === 'collapsed') {
-      setLocalExpanded(false);
-    }
-  }, [settings.expandableMatchupCards, settings.expandableBehavior]);
-
-  const isExpanded =
-    settings.expandableMatchupCards &&
-    (settings.expandableBehavior === 'single_accordion' && controlledExpanded !== undefined
-      ? controlledExpanded
-      : localExpanded);
-
-  const handleToggleExpand = () => {
-    if (!settings.expandableMatchupCards) return;
-    if (settings.expandableBehavior === 'single_accordion' && onToggleExpand) {
-      onToggleExpand(matchup.id);
-    } else {
-      setLocalExpanded((prev) => !prev);
-    }
-  };
-
   const teamA = playerMap.get(matchup.teamAUser);
   const teamB = playerMap.get(matchup.teamBUser);
   const teamAName = teamA?.team || matchup.teamAUser;
   const teamBName = teamB?.team || matchup.teamBUser;
 
   const hasPostponedLeg = matchup.postponedCount > 0;
-  const isPartiallyPlayed =
-    matchup.isDoubleLeg && matchup.completedCount === 1 && matchup.upcomingCount === 1;
 
   const isCompact = settings.fixtureLayoutDensity === 'compact';
   const logoSizeClass = getTeamLogoSizeClass(settings.teamLogoSize);
@@ -200,22 +162,60 @@ export const MatchupCard: React.FC<MatchupCardProps> = ({
     return computeHeadToHead(matchup.teamAUser, matchup.teamBUser, allResults);
   }, [settings.enableHeadToHeadStats, allResults, matchup.teamAUser, matchup.teamBUser]);
 
+  // Accurately sum each player's goals across both legs even if home/away swap in Leg 2.
+  // Unplayed ("NEXT") or postponed legs contribute 0; if neither leg is played, display "-".
+  const { hasPlayedAnyLeg, aggFirstPlayer, aggSecondPlayer } = useMemo(() => {
+    const normA = matchup.teamAUser.trim().toLowerCase();
+    const normB = matchup.teamBUser.trim().toLowerCase();
+    let played = 0;
+    let totalA = 0;
+    let totalB = 0;
+
+    matchup.legs.forEach((leg) => {
+      if (leg.status !== 'completed') return;
+      played += 1;
+      if (typeof leg.teamAScore === 'number' && typeof leg.teamBScore === 'number') {
+        totalA += leg.teamAScore;
+        totalB += leg.teamBScore;
+      } else if (leg.result && !leg.result.isPostponed) {
+        const rHome = (leg.result.home_user || '').trim().toLowerCase();
+        const rAway = (leg.result.away_user || '').trim().toLowerCase();
+        if (rHome === normA && rAway === normB) {
+          totalA += leg.result.home_score ?? 0;
+          totalB += leg.result.away_score ?? 0;
+        } else if (rHome === normB && rAway === normA) {
+          totalA += leg.result.away_score ?? 0;
+          totalB += leg.result.home_score ?? 0;
+        } else {
+          totalA += leg.result.home_score ?? 0;
+          totalB += leg.result.away_score ?? 0;
+        }
+      }
+    });
+
+    return {
+      hasPlayedAnyLeg: played > 0,
+      aggFirstPlayer: totalA,
+      aggSecondPlayer: totalB,
+    };
+  }, [matchup.legs, matchup.teamAUser, matchup.teamBUser]);
+
   const showAggregateRibbon =
     matchup.isDoubleLeg &&
     settings.enableDoubleLegAggregate === true &&
-    matchup.completedCount > 0;
+    hasPlayedAnyLeg;
 
   const aggregateStatusText = useMemo(() => {
     if (!showAggregateRibbon) return '';
     const isFinalized = matchup.completedCount >= matchup.totalMatchesCount;
-    if (matchup.aggregateA > matchup.aggregateB) {
+    if (aggFirstPlayer > aggSecondPlayer) {
       return isFinalized ? `${teamAName} wins on agg` : `${teamAName} leads`;
     }
-    if (matchup.aggregateB > matchup.aggregateA) {
+    if (aggSecondPlayer > aggFirstPlayer) {
       return isFinalized ? `${teamBName} wins on agg` : `${teamBName} leads`;
     }
     return isFinalized ? 'Level on aggregate' : 'All square';
-  }, [showAggregateRibbon, matchup.completedCount, matchup.totalMatchesCount, matchup.aggregateA, matchup.aggregateB, teamAName, teamBName]);
+  }, [showAggregateRibbon, matchup.completedCount, matchup.totalMatchesCount, aggFirstPlayer, aggSecondPlayer, teamAName, teamBName]);
 
   const renderLegRow = (leg: MatchupLeg, showLegColumn: boolean) => {
     const isHighlighted =
@@ -361,20 +361,21 @@ export const MatchupCard: React.FC<MatchupCardProps> = ({
           </button>
         </div>
 
-        {/* Desktop Admin Quick Edit/Score button per leg */}
+        {/* Admin Quick Edit/Score button per leg (compact icon on mobile, pill on desktop) */}
         {isAdmin && onSelectFixtureToRecord && (
-          <div className="hidden md:flex shrink-0 ml-1">
+          <div className="flex shrink-0 ml-0.5 sm:ml-1">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onSelectFixtureToRecord(leg.fixture, leg.result);
               }}
-              className="flex items-center gap-1 rounded-md bg-[#eaff28]/15 border border-[#eaff28]/50 px-2 py-1 text-[10px] font-extrabold text-[#eaff28] hover:bg-[#eaff28] hover:text-[#08104e] transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-1 rounded-md bg-[#eaff28]/15 border border-[#eaff28]/50 px-1.5 md:px-2 py-1 text-[10px] font-extrabold text-[#eaff28] hover:bg-[#eaff28] hover:text-[#08104e] transition-colors cursor-pointer"
               title={`Record or edit MD ${leg.fixture.matchday} (${leg.fixture.home} vs ${leg.fixture.away})`}
+              aria-label={`Record or edit MD ${leg.fixture.matchday}`}
             >
               <Edit3 className="h-2.5 w-2.5" />
-              <span>{leg.status === 'completed' ? 'Edit' : 'Score'}</span>
+              <span className="hidden md:inline">{leg.status === 'completed' ? 'Edit' : 'Score'}</span>
             </button>
           </div>
         )}
@@ -445,31 +446,60 @@ export const MatchupCard: React.FC<MatchupCardProps> = ({
             </div>
           </div>
 
-          {/* Expandable Chevron Button (44px+ touch target, hidden if expandableMatchupCards is disabled) */}
-          {settings.expandableMatchupCards && (
-            <button
-              type="button"
-              onClick={handleToggleExpand}
-              aria-expanded={isExpanded}
-              aria-label={isExpanded ? 'Hide matchup leg details' : 'Show matchup leg details'}
-              className="shrink-0 min-w-[40px] sm:min-w-[46px] flex flex-col items-center justify-center gap-1 border-l border-[#3ce7ff]/15 bg-[#040736]/55 text-[#b9c4f0] hover:bg-[#3ce7ff]/14 hover:text-[#eaff28] active:bg-[#3ce7ff]/20 transition-colors cursor-pointer px-1"
-              title={isExpanded ? 'Collapse details' : 'View matchday details, home/away & aggregate'}
+          {/* Right-hand Stacked Vertical Aggregate Score Column (non-interactive) */}
+          <div
+            aria-label={
+              hasPlayedAnyLeg
+                ? `Aggregate score: ${teamAName} ${aggFirstPlayer}, ${teamBName} ${aggSecondPlayer}`
+                : 'Aggregate score pending'
+            }
+            title={
+              hasPlayedAnyLeg
+                ? `Aggregate: ${teamAName} ${aggFirstPlayer} - ${aggSecondPlayer} ${teamBName}`
+                : 'Aggregate score pending (no leg played yet)'
+            }
+            className="shrink-0 w-[44px] sm:w-[54px] flex flex-col items-center justify-center border-l border-[#3ce7ff]/18 bg-gradient-to-b from-[#060d4c]/90 via-[#040836]/95 to-[#060d4c]/90 px-1 py-1.5 select-none"
+          >
+            <span className="text-[7.5px] sm:text-[8.5px] font-mono font-extrabold uppercase tracking-[0.14em] text-[#3ce7ff] leading-none mb-1.5">
+              AGG
+            </span>
+
+            {/* First player's total aggregate goals (1st Leg + 2nd Leg) */}
+            <span
+              className={`font-sports text-xs sm:text-sm font-black leading-none tabular-nums ${
+                !hasPlayedAnyLeg
+                  ? 'text-[#7f8ec9]'
+                  : aggFirstPlayer > aggSecondPlayer
+                  ? 'text-[#eaff28]'
+                  : aggFirstPlayer === aggSecondPlayer
+                  ? 'text-white'
+                  : 'text-[#a9b7eb]'
+              }`}
             >
-              {isExpanded ? (
-                <ChevronUp className="h-4 w-4 text-[#eaff28]" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-              {isPartiallyPlayed && (
-                <span
-                  className="text-[7px] font-mono font-bold text-[#eaff28] leading-none"
-                  title="1 leg completed · 1 leg upcoming"
-                >
-                  1/2
-                </span>
-              )}
-            </button>
-          )}
+              {hasPlayedAnyLeg ? aggFirstPlayer : '-'}
+            </span>
+
+            {/* Thin horizontal middle divider */}
+            <span
+              aria-hidden="true"
+              className="my-1.5 h-[1px] w-5 sm:w-6 bg-gradient-to-r from-transparent via-[#3ce7ff]/55 to-transparent"
+            />
+
+            {/* Second player's total aggregate goals (1st Leg + 2nd Leg) */}
+            <span
+              className={`font-sports text-xs sm:text-sm font-black leading-none tabular-nums ${
+                !hasPlayedAnyLeg
+                  ? 'text-[#7f8ec9]'
+                  : aggSecondPlayer > aggFirstPlayer
+                  ? 'text-[#eaff28]'
+                  : aggFirstPlayer === aggSecondPlayer
+                  ? 'text-white'
+                  : 'text-[#a9b7eb]'
+              }`}
+            >
+              {hasPlayedAnyLeg ? aggSecondPlayer : '-'}
+            </span>
+          </div>
         </div>
 
         {/* Optional Inline Broadcast Aggregate Strip for Double-Leg Matchups */}
@@ -477,7 +507,7 @@ export const MatchupCard: React.FC<MatchupCardProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#3ce7ff]/18 bg-gradient-to-r from-[#071158]/90 via-[#0d1466]/85 to-[#1b115c]/90 px-3 py-1.5 text-[10.5px]">
             <div className="flex items-center gap-2 min-w-0">
               <span className="rounded-md border border-[#eaff28]/50 bg-[#eaff28]/15 px-1.5 py-0.5 font-sports text-[10px] font-black uppercase tracking-wider text-[#eaff28]">
-                AGG {matchup.aggregateA} - {matchup.aggregateB}
+                AGG {aggFirstPlayer} - {aggSecondPlayer}
               </span>
               <span className="font-semibold text-[#c5d0fa] truncate">
                 {aggregateStatusText}
@@ -486,147 +516,6 @@ export const MatchupCard: React.FC<MatchupCardProps> = ({
             <span className="text-[9.5px] font-mono text-[#8e9bd4] shrink-0">
               {matchup.completedCount}/{matchup.totalMatchesCount} legs played
             </span>
-          </div>
-        )}
-
-        {/* Expandable Details Drawer */}
-        {isExpanded && (
-          <div className="border-t border-[#3ce7ff]/20 bg-[#040736]/90 px-2.5 sm:px-4 py-2.5 text-[11px] space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#3ce7ff]/12">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-[#8e9bd4]">
-                  Tie Summary
-                </span>
-                {matchup.completedCount > 0 ? (
-                  settings.enableDoubleLegAggregate ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#eaff28]/40 bg-[#eaff28]/10 px-2 py-0.5 font-sports text-[11px] font-black text-[#eaff28]">
-                      <span>Aggregate:</span>
-                      <span>
-                        {matchup.aggregateA} - {matchup.aggregateB}
-                      </span>
-                      <span className="text-[9px] font-mono font-normal text-[#b9c4f0]">
-                        ({matchup.completedCount}/{matchup.totalMatchesCount} played)
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" />
-                      <span>
-                        {matchup.completedCount}/{matchup.totalMatchesCount} legs completed
-                      </span>
-                    </span>
-                  )
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-[#3ce7ff]/30 bg-[#071360] px-2 py-0.5 text-[10px] font-mono text-[#3ce7ff]">
-                    <Clock className="h-3 w-3" />
-                    <span>Both legs upcoming</span>
-                  </span>
-                )}
-              </div>
-
-              <span className="text-[10px] font-mono text-[#3ce7ff]">
-                {matchup.matchdays.length > 1
-                  ? `Matchdays ${matchup.matchdays.join(' & ')}`
-                  : `Matchday ${matchup.primaryMatchday}`}
-              </span>
-            </div>
-
-            {/* Optional Head-to-Head Summary Bar inside expanded double-leg card */}
-            {headToHead && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-400/30 bg-[#081154]/85 px-2.5 py-1.5 text-[10px]">
-                <span className="inline-flex items-center gap-1.5 font-extrabold uppercase tracking-wider text-[#3ce7ff]">
-                  <Swords className="h-3 w-3" />
-                  Head-to-Head
-                </span>
-                {headToHead.totalPlayed > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2 font-mono text-[#c5d0fa]">
-                    <span>
-                      <strong className="text-white">{teamAName}</strong> {headToHead.teamAWins}W
-                    </span>
-                    <span className="text-[#8e9bd4]">·</span>
-                    <span>{headToHead.draws}D</span>
-                    <span className="text-[#8e9bd4]">·</span>
-                    <span>
-                      {headToHead.teamBWins}W <strong className="text-white">{teamBName}</strong>
-                    </span>
-                    <span className="rounded bg-[#040732] border border-[#3ce7ff]/25 px-1.5 py-0.5 text-[9.5px] text-[#eaff28]">
-                      Goals {headToHead.teamAGoals}-{headToHead.teamBGoals}
-                    </span>
-                  </div>
-                ) : (
-                  <span className="font-mono text-[#8e9bd4]">First competitive meeting</span>
-                )}
-              </div>
-            )}
-
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {matchup.legs.map((leg) => {
-                const origHome = playerMap.get(leg.fixture.home)?.team || leg.fixture.home;
-                const origAway = playerMap.get(leg.fixture.away)?.team || leg.fixture.away;
-
-                return (
-                  <div
-                    key={leg.fixture.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#3ce7ff]/18 bg-[#070d4a]/80 px-2.5 py-2"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`rounded-full px-1.5 py-0.2 text-[9px] font-bold text-white ${
-                            leg.legNumber === 1 ? firstLegTheme.solid : secondLegTheme.solid
-                          }`}
-                        >
-                          {leg.legNumber === 1 ? 'First Leg' : 'Second Leg'}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-bold text-[#3ce7ff]">
-                          <Calendar className="h-2.5 w-2.5" />
-                          MD {leg.fixture.matchday}
-                        </span>
-                        {leg.status === 'completed' ? (
-                          <span className="inline-flex items-center gap-0.5 text-[9px] font-mono font-bold text-emerald-400">
-                            <CheckCircle2 className="h-2.5 w-2.5" />
-                            FT ({leg.result?.home_score}-{leg.result?.away_score})
-                          </span>
-                        ) : leg.status === 'postponed' ? (
-                          <span className="text-[9px] font-mono font-bold text-amber-300">
-                            Postponed
-                          </span>
-                        ) : (
-                          <span className="text-[9px] font-mono text-[#8e9bd4]">Upcoming</span>
-                        )}
-                      </div>
-                      <p className="text-[10px] text-[#b9c4f0] truncate">
-                        Home: <strong className="text-white">{origHome}</strong> · Away:{' '}
-                        <strong className="text-white">{origAway}</strong>
-                      </p>
-                      {leg.result?.venue && (
-                        <p className="inline-flex items-center gap-1 text-[9px] font-mono text-[#8e9bd4]">
-                          <MapPin className="h-2.5 w-2.5 text-[#3ce7ff]" />
-                          <span>{leg.result.venue}</span>
-                        </p>
-                      )}
-                      {settings.enableMatchScheduling &&
-                        settings.fixtureSchedules?.[leg.fixture.id]?.note && (
-                          <p className="text-[9.5px] text-amber-200/90 italic">
-                            Note: {settings.fixtureSchedules[leg.fixture.id].note}
-                          </p>
-                        )}
-                    </div>
-
-                    {isAdmin && onSelectFixtureToRecord && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectFixtureToRecord(leg.fixture, leg.result)}
-                        className="shrink-0 min-h-[32px] flex items-center gap-1 rounded-lg bg-[#eaff28]/15 border border-[#eaff28]/50 px-2.5 py-1 text-[10px] font-extrabold text-[#eaff28] hover:bg-[#eaff28] hover:text-[#08104e] transition-colors cursor-pointer"
-                      >
-                        <Edit3 className="h-3 w-3" />
-                        <span>{leg.status === 'completed' ? 'Edit' : 'Score'}</span>
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
           </div>
         )}
       </div>
@@ -643,20 +532,6 @@ export const MatchupCard: React.FC<MatchupCardProps> = ({
     >
       <div className="flex items-center justify-between gap-1">
         <div className="flex-1 min-w-0">{renderLegRow(singleLeg, false)}</div>
-
-        {/* Mobile Admin Quick Action for single-leg card */}
-        {isAdmin && onSelectFixtureToRecord && (
-          <div className="md:hidden shrink-0 ml-1">
-            <button
-              type="button"
-              onClick={() => onSelectFixtureToRecord(singleLeg.fixture, singleLeg.result)}
-              className="flex items-center justify-center min-h-[32px] min-w-[32px] rounded-lg bg-[#eaff28]/15 border border-[#eaff28]/50 px-2 py-1 text-[10px] font-extrabold text-[#eaff28] hover:bg-[#eaff28] hover:text-[#08104e] transition-colors cursor-pointer"
-              title="Edit Score"
-            >
-              <Edit3 className="h-3 w-3" />
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Optional Head-to-Head Compact Footer for Single-Leg Cards */}
