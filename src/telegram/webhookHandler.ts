@@ -372,6 +372,8 @@ async function sendStandingsCardToChat(params: {
       standings,
       activeMatchday,
       tournamentTitle,
+      tournamentFormat: tournament.tournamentFormat,
+      timeZone,
     });
     await telegram.sendPhotoBuffer(
       chatId,
@@ -393,6 +395,7 @@ async function sendStandingsCardToChat(params: {
       tournamentTitle,
       activeMatchday,
       standings,
+      tournamentFormat: tournament.tournamentFormat,
     });
     await telegram.sendMessage(chatId, mono.html, {
       parseMode: 'HTML',
