@@ -3,6 +3,12 @@ main = "worker/telegram-worker.ts"
 compatibility_date = "2025-05-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Bundle TrueType fonts and PNG logo as ArrayBuffer modules for native @resvg/resvg-wasm rendering
+[[rules]]
+type = "Data"
+globs = ["**/*.ttf", "**/*.png"]
+fallthrough = true
+
 [vars]
 FIREBASE_PROJECT_ID = "ambient-flames-t4mm2"
 FIREBASE_DATABASE_ID = "ai-studio-efootballtournam-0bd73d68-a465-4bd3-bbe7-6bc871dfe8a1"
@@ -11,7 +17,7 @@ TOURNAMENT_TIMEZONE = "Africa/Addis_Ababa"
 GEMINI_VISION_MODEL = "gemini-2.5-flash"
 GEMINI_ASK_MODEL = "gemini-4-hydrogen"
 
-# Configure secrets via `wrangler secret put <NAME>`:
+# Configure secrets via Cloudflare Dashboard (Variables & Secrets) or `wrangler secret put <NAME>`:
 # - TELEGRAM_BOT_TOKEN
 # - TELEGRAM_WEBHOOK_SECRET
 # - TELEGRAM_GROUP_ID

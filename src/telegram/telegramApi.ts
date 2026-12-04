@@ -11,6 +11,51 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/**
+ * Safely converts Markdown formatting (**bold**, *italic*, `code`, ```code```, headings, bullets)
+ * into Telegram-compatible HTML tags while escaping all raw HTML first.
+ */
+export function markdownToTelegramHtml(rawText: string): string {
+  // 1. Escape all HTML special characters first to prevent HTML injection
+  let text = escapeHtml(rawText);
+
+  // 2. Preserve fenced code blocks ```...```
+  const codePlaceholders: string[] = [];
+  text = text.replace(/```(?:[a-zA-Z0-9_-]+)?\n?([\s\S]*?)```/g, (_match, code: string) => {
+    const idx = codePlaceholders.length;
+    codePlaceholders.push(`<pre><code>${code.trimEnd()}</code></pre>`);
+    return `\u0000CODEBLOCK${idx}\u0000`;
+  });
+
+  // 3. Preserve inline code `...`
+  text = text.replace(/`([^`\n]+)`/g, (_match, code: string) => {
+    const idx = codePlaceholders.length;
+    codePlaceholders.push(`<code>${code}</code>`);
+    return `\u0000CODEBLOCK${idx}\u0000`;
+  });
+
+  // 4. Convert Markdown headings (# Title -> <b>Title</b>)
+  text = text.replace(/^[ \t]*#{1,6}[ \t]+(.+)$/gm, '<b>$1</b>');
+
+  // 5. Convert leading bullet points (* item / - item -> • item) BEFORE italic parsing
+  text = text.replace(/^([ \t]*)[*-][ \t]+/gm, '$1• ');
+
+  // 6. Convert **bold** and __bold__ -> <b>...</b>
+  text = text.replace(/\*\*([^\n*](?:[\s\S]*?[^\n*])?)\*\*/g, '<b>$1</b>');
+  text = text.replace(/(^|[\s(>])__([^\s_](?:[^_\n]*?[^\s_])?)__(?=[\s.,!?:;)<]|$)/gm, '$1<b>$2</b>');
+
+  // 7. Convert *italic* -> <i>...</i>
+  text = text.replace(
+    /(^|[\s(>])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?=[\s.,!?:;)<]|$)/gm,
+    '$1<i>$2</i>'
+  );
+
+  // 8. Restore code blocks and inline code
+  text = text.replace(/\u0000CODEBLOCK(\d+)\u0000/g, (_m, i) => codePlaceholders[Number(i)] || '');
+
+  return text;
+}
+
 function redactToken(message: string, botToken: string): string {
   if (!botToken) return message;
   return message.split(botToken).join('[REDACTED_TOKEN]');
@@ -149,6 +194,7 @@ export class TelegramClient {
       caption?: string;
       parseMode?: 'HTML' | 'Markdown';
       replyMarkup?: InlineKeyboardMarkup;
+      replyToMessageId?: number;
     }
   ): Promise<{ message_id: number }> {
     const form = new FormData();
@@ -163,6 +209,9 @@ export class TelegramClient {
     }
     if (options?.replyMarkup) {
       form.append('reply_markup', JSON.stringify(options.replyMarkup));
+    }
+    if (options?.replyToMessageId) {
+      form.append('reply_to_message_id', String(options.replyToMessageId));
     }
 
     const res = await fetch(`${TELEGRAM_API_BASE}/bot${this.token}/sendPhoto`, {

@@ -175,7 +175,7 @@ function renderBrandLogoSvg(
   return `
     <rect x="${x}" y="${y}" width="${size}" height="${size}" rx="14" fill="#071360" stroke="#eaff28" stroke-width="2.5" />
     <circle cx="${cx}" cy="${cy}" r="${r - 9}" fill="none" stroke="#3ce7ff" stroke-width="2" opacity="0.7" />
-    <text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="#eaff28" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="${Math.round(
+    <text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="${Math.round(
       size * 0.44
     )}" font-weight="900">eT</text>
   `;
@@ -216,7 +216,7 @@ function renderClubAvatarSvg(params: {
     </defs>
     <circle cx="${cx}" cy="${cy}" r="${radius}" fill="url(#crest-${id})" stroke="${borderColor}" stroke-width="${borderWidth}" />
     <circle cx="${cx}" cy="${cy}" r="${radius - 5}" fill="#050842" opacity="0.35" />
-    <text x="${cx}" y="${cy + Math.round(radius * 0.34)}" text-anchor="middle" fill="#ffffff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="${Math.round(
+    <text x="${cx}" y="${cy + Math.round(radius * 0.34)}" text-anchor="middle" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="${Math.round(
       radius * 0.72
     )}" font-weight="900" letter-spacing="1">${initials}</text>
   `;
@@ -324,23 +324,23 @@ export async function buildSingleMatchResultSvg(
   ${renderBrandLogoSvg(58, 52, 68, brandLogoDataUri)}
 
   <circle cx="148" cy="68" r="5" fill="#eaff28" />
-  <text x="162" y="73" fill="#eaff28" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800" letter-spacing="2.2">
+  <text x="162" y="73" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800" letter-spacing="2.2">
     OFFICIAL FULL-TIME MATCH RESULT
   </text>
-  <text x="144" y="109" fill="#ffffff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="32" font-weight="900" letter-spacing="0.8">
+  <text x="144" y="109" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="32" font-weight="900" letter-spacing="0.8">
     ${escapeXml(truncateText(tournamentTitle.toUpperCase(), 32))}
   </text>
 
   <!-- Right Header Leg & Matchday Pill -->
   <rect x="850" y="54" width="292" height="42" rx="21" fill="${legFill}" stroke="${legBorder}" stroke-width="1.8" />
-  <text x="996" y="81" text-anchor="middle" fill="${legTextColor}" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="17" font-weight="900" letter-spacing="1.6">
+  <text x="996" y="81" text-anchor="middle" fill="${legTextColor}" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="17" font-weight="900" letter-spacing="1.6">
     ${escapeXml(legTag)}
   </text>
   ${
     isEarlySecondLeg
       ? `<rect x="914" y="104" width="164" height="24" rx="12" fill="rgba(234,255,40,0.18)" stroke="#eaff28" stroke-opacity="0.6" stroke-width="1.2" />
-         <text x="996" y="120" text-anchor="middle" fill="#eaff28" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" font-weight="800" letter-spacing="1.2">PLAYED EARLY</text>`
-      : `<text x="1140" y="118" text-anchor="end" fill="#9fb0e8" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="700">${escapeXml(
+         <text x="996" y="120" text-anchor="middle" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="11" font-weight="800" letter-spacing="1.2">PLAYED EARLY</text>`
+      : `<text x="1140" y="118" text-anchor="end" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="700">${escapeXml(
           displayDate
         )}</text>`
   }
@@ -361,7 +361,7 @@ export async function buildSingleMatchResultSvg(
   }" />
   <text x="270" y="234" text-anchor="middle" fill="${
     homeWon ? '#eaff28' : '#3ce7ff'
-  }" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="800" letter-spacing="1.8">
+  }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="800" letter-spacing="1.8">
     ${homeWon ? 'WINNER · HOME' : 'HOME'}
   </text>
 
@@ -376,10 +376,10 @@ export async function buildSingleMatchResultSvg(
     borderWidth: 4,
   })}
 
-  <text x="270" y="438" text-anchor="middle" fill="#ffffff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="27" font-weight="900">
+  <text x="270" y="438" text-anchor="middle" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="27" font-weight="900">
     ${escapeXml(homeTeam)}
   </text>
-  <text x="270" y="468" text-anchor="middle" fill="#8ea4e6" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="16" font-weight="700">
+  <text x="270" y="468" text-anchor="middle" fill="#8ea4e6" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="16" font-weight="700">
     ${escapeXml(homeUser)}
   </text>
 
@@ -394,7 +394,7 @@ export async function buildSingleMatchResultSvg(
   }" />
   <text x="930" y="234" text-anchor="middle" fill="${
     awayWon ? '#eaff28' : '#3ce7ff'
-  }" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="800" letter-spacing="1.8">
+  }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="800" letter-spacing="1.8">
     ${awayWon ? 'WINNER · AWAY' : 'AWAY'}
   </text>
 
@@ -409,10 +409,10 @@ export async function buildSingleMatchResultSvg(
     borderWidth: 4,
   })}
 
-  <text x="930" y="438" text-anchor="middle" fill="#ffffff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="27" font-weight="900">
+  <text x="930" y="438" text-anchor="middle" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="27" font-weight="900">
     ${escapeXml(awayTeam)}
   </text>
-  <text x="930" y="468" text-anchor="middle" fill="#8ea4e6" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="16" font-weight="700">
+  <text x="930" y="468" text-anchor="middle" fill="#8ea4e6" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="16" font-weight="700">
     ${escapeXml(awayUser)}
   </text>
 
@@ -421,35 +421,35 @@ export async function buildSingleMatchResultSvg(
 
   <!-- FT Badge -->
   <rect x="556" y="228" width="88" height="32" rx="16" fill="#10b981" stroke="#6ee7b7" stroke-width="1.5" />
-  <text x="600" y="250" text-anchor="middle" fill="#022c22" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="16" font-weight="900" letter-spacing="2">
+  <text x="600" y="250" text-anchor="middle" fill="#022c22" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="16" font-weight="900" letter-spacing="2">
     FT
   </text>
 
   <text x="540" y="368" text-anchor="middle" fill="${
     homeWon ? '#eaff28' : '#ffffff'
-  }" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="88" font-weight="900">
+  }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="88" font-weight="900">
     ${result.home_score}
   </text>
-  <text x="600" y="360" text-anchor="middle" fill="#3ce7ff" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="56" font-weight="800">
+  <text x="600" y="360" text-anchor="middle" fill="#3ce7ff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="56" font-weight="800">
     -
   </text>
   <text x="660" y="368" text-anchor="middle" fill="${
     awayWon ? '#eaff28' : '#ffffff'
-  }" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="88" font-weight="900">
+  }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="88" font-weight="900">
     ${result.away_score}
   </text>
 
   <!-- Result Banner Below Score -->
   <rect x="472" y="438" width="256" height="44" rx="14" fill="rgba(60,231,255,0.12)" stroke="#3ce7ff" stroke-opacity="0.35" stroke-width="1.2" />
-  <text x="600" y="466" text-anchor="middle" fill="#eaff28" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="900" letter-spacing="1.2">
+  <text x="600" y="466" text-anchor="middle" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="900" letter-spacing="1.2">
     ${escapeXml(truncateText(statusHeadline, 28))}
   </text>
 
   <!-- Footer -->
-  <text x="58" y="606" fill="#3ce7ff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="15" font-weight="800" letter-spacing="1.2">
+  <text x="58" y="606" fill="#3ce7ff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="15" font-weight="800" letter-spacing="1.2">
     eTOURNAMENT HUB · AUTOMATED MATCH DESK
   </text>
-  <text x="1142" y="606" text-anchor="end" fill="#9fb0e8" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="700">
+  <text x="1142" y="606" text-anchor="end" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="700">
     ${escapeXml(cleanHubHost)}
   </text>
 </svg>`;
@@ -552,8 +552,8 @@ export async function buildTodaysMatchResultsSvg(
       const x = 52 + idx * 268;
       return `
         <rect x="${x}" y="176" width="252" height="72" rx="16" fill="#071360" fill-opacity="0.72" stroke="${kpi.accent}" stroke-opacity="0.4" stroke-width="1.5" />
-        <text x="${x + 18}" y="203" fill="#9fb0e8" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="11" font-weight="800" letter-spacing="1.4">${kpi.label}</text>
-        <text x="${x + 18}" y="236" fill="${kpi.accent}" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="30" font-weight="900">${kpi.value}</text>
+        <text x="${x + 18}" y="203" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="11" font-weight="800" letter-spacing="1.4">${kpi.label}</text>
+        <text x="${x + 18}" y="236" fill="${kpi.accent}" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="30" font-weight="900">${kpi.value}</text>
       `;
     })
     .join('\n');
@@ -563,8 +563,8 @@ export async function buildTodaysMatchResultsSvg(
     groups.length === 0
       ? `
         <rect x="52" y="${BODY_START_Y}" width="1056" height="148" rx="22" fill="#071360" fill-opacity="0.55" stroke="#3ce7ff" stroke-opacity="0.3" stroke-width="1.5" />
-        <text x="580" y="${BODY_START_Y + 68}" text-anchor="middle" fill="#ffffff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="24" font-weight="900">NO COMPLETED RESULTS YET FOR MATCHDAY ${activeMatchday}</text>
-        <text x="580" y="${BODY_START_Y + 102}" text-anchor="middle" fill="#9fb0e8" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" font-weight="600">Completed results and early 2nd-leg matches will appear here automatically.</text>
+        <text x="580" y="${BODY_START_Y + 68}" text-anchor="middle" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="24" font-weight="900">NO COMPLETED RESULTS YET FOR MATCHDAY ${activeMatchday}</text>
+        <text x="580" y="${BODY_START_Y + 102}" text-anchor="middle" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="15" font-weight="600">Completed results and early 2nd-leg matches will appear here automatically.</text>
       `
       : groupLayouts
           .map(({ group, startY, boxHeight, hasHeader, headerHeight }) => {
@@ -581,7 +581,7 @@ export async function buildTodaysMatchResultsSvg(
                 <rect x="68" y="${startY + 12}" width="1024" height="34" rx="10" fill="#050842" fill-opacity="0.8" />
                 <text x="86" y="${startY + 34}" fill="${
                   group.bothLegsVisible ? '#eaff28' : '#3ce7ff'
-                }" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="900" letter-spacing="1.4">
+                }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="900" letter-spacing="1.4">
                   ${escapeXml(
                     group.bothLegsVisible
                       ? `BOTH LEGS PLAYED · ${teamAName.toUpperCase()} VS ${teamBName.toUpperCase()}`
@@ -596,7 +596,7 @@ export async function buildTodaysMatchResultsSvg(
                   group.bothLegsVisible
                     ? `
                       <rect x="910" y="${startY + 16}" width="168" height="26" rx="13" fill="rgba(234,255,40,0.18)" stroke="#eaff28" stroke-width="1.4" />
-                      <text x="994" y="${startY + 34}" text-anchor="middle" fill="#eaff28" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="900" letter-spacing="1.1">
+                      <text x="994" y="${startY + 34}" text-anchor="middle" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="900" letter-spacing="1.1">
                         AGG ${group.aggregateA} - ${group.aggregateB}
                       </text>
                     `
@@ -640,23 +640,23 @@ export async function buildTodaysMatchResultsSvg(
 
                   <!-- Leg Tag Column -->
                   <rect x="84" y="${rowY + (item.isEarlySecondLeg ? 15 : 27)}" width="150" height="32" rx="10" fill="${badgeFill}" stroke="${badgeStroke}" stroke-opacity="0.6" stroke-width="1.2" />
-                  <text x="159" y="${rowY + (item.isEarlySecondLeg ? 36 : 48)}" text-anchor="middle" fill="${badgeColor}" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="900" letter-spacing="0.9">
+                  <text x="159" y="${rowY + (item.isEarlySecondLeg ? 36 : 48)}" text-anchor="middle" fill="${badgeColor}" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="900" letter-spacing="0.9">
                     ${escapeXml(legLabel)}
                   </text>
                   ${
                     item.isEarlySecondLeg
                       ? `<rect x="94" y="${rowY + 53}" width="130" height="20" rx="10" fill="rgba(52,211,153,0.18)" stroke="#34d399" stroke-opacity="0.6" stroke-width="1" />
-                         <text x="159" y="${rowY + 67}" text-anchor="middle" fill="#6ee7b7" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="10" font-weight="800" letter-spacing="0.9">PLAYED EARLY</text>`
+                         <text x="159" y="${rowY + 67}" text-anchor="middle" fill="#6ee7b7" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="10" font-weight="800" letter-spacing="0.9">PLAYED EARLY</text>`
                       : ''
                   }
 
                   <!-- Home Player (Right Aligned toward Score) -->
                   <text x="488" y="${rowY + 41}" text-anchor="end" fill="${
                     hWon ? '#eaff28' : '#ffffff'
-                  }" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="21" font-weight="900">
+                  }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="21" font-weight="900">
                     ${escapeXml(hTeam)}
                   </text>
-                  <text x="488" y="${rowY + 63}" text-anchor="end" fill="#8ea4e6" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="700">
+                  <text x="488" y="${rowY + 63}" text-anchor="end" fill="#8ea4e6" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="700">
                     ${escapeXml(hUser)}
                   </text>
                   ${renderClubAvatarSvg({
@@ -672,11 +672,11 @@ export async function buildTodaysMatchResultsSvg(
 
                   <!-- Score Box + FT Badge -->
                   <rect x="570" y="${rowY + 14}" width="144" height="60" rx="16" fill="#03072d" stroke="#3ce7ff" stroke-opacity="0.55" stroke-width="1.8" />
-                  <text x="642" y="${rowY + 51}" text-anchor="middle" fill="#ffffff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="32" font-weight="900" letter-spacing="2">
+                  <text x="642" y="${rowY + 51}" text-anchor="middle" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="32" font-weight="900" letter-spacing="2">
                     ${res.home_score} - ${res.away_score}
                   </text>
                   <rect x="622" y="${rowY + 62}" width="40" height="18" rx="9" fill="#10b981" />
-                  <text x="642" y="${rowY + 75}" text-anchor="middle" fill="#022c22" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="10" font-weight="900" letter-spacing="1">
+                  <text x="642" y="${rowY + 75}" text-anchor="middle" fill="#022c22" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="10" font-weight="900" letter-spacing="1">
                     FT
                   </text>
 
@@ -693,10 +693,10 @@ export async function buildTodaysMatchResultsSvg(
                   })}
                   <text x="796" y="${rowY + 41}" text-anchor="start" fill="${
                     aWon ? '#eaff28' : '#ffffff'
-                  }" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="21" font-weight="900">
+                  }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="21" font-weight="900">
                     ${escapeXml(aTeam)}
                   </text>
-                  <text x="796" y="${rowY + 63}" text-anchor="start" fill="#8ea4e6" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="700">
+                  <text x="796" y="${rowY + 63}" text-anchor="start" fill="#8ea4e6" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="13" font-weight="700">
                     ${escapeXml(aUser)}
                   </text>
                 `;
@@ -738,19 +738,19 @@ export async function buildTodaysMatchResultsSvg(
   <!-- Header -->
   ${renderBrandLogoSvg(52, 48, 72, brandLogoDataUri)}
   <circle cx="146" cy="64" r="5" fill="#eaff28" />
-  <text x="160" y="69" fill="#eaff28" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800" letter-spacing="2">
+  <text x="160" y="69" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800" letter-spacing="2">
     ${escapeXml(truncateText(tournamentTitle.toUpperCase(), 34))} · DAILY BULLETIN
   </text>
-  <text x="142" y="108" fill="#ffffff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="38" font-weight="900" letter-spacing="1">
+  <text x="142" y="108" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="38" font-weight="900" letter-spacing="1">
     TODAY&apos;S MATCH RESULTS
   </text>
-  <text x="142" y="134" fill="#9fb0e8" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="15" font-weight="700">
+  <text x="142" y="134" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="15" font-weight="700">
     ${escapeXml(todayFormattedDate)}
   </text>
 
   <!-- Active Matchday Badge -->
   <rect x="854" y="54" width="254" height="44" rx="22" fill="rgba(60,231,255,0.14)" stroke="#3ce7ff" stroke-width="2" />
-  <text x="981" y="82" text-anchor="middle" fill="#3ce7ff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="17" font-weight="900" letter-spacing="1.5">
+  <text x="981" y="82" text-anchor="middle" fill="#3ce7ff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="17" font-weight="900" letter-spacing="1.5">
     MATCHDAY ${activeMatchday} · ACTIVE
   </text>
 
@@ -764,10 +764,275 @@ export async function buildTodaysMatchResultsSvg(
 
   <!-- Footer -->
   <line x1="52" y1="${totalHeight - 66}" x2="1108" y2="${totalHeight - 66}" stroke="#3ce7ff" stroke-opacity="0.25" stroke-width="1.2" />
-  <text x="52" y="${totalHeight - 36}" fill="#3ce7ff" font-family="eFootballSans, DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800" letter-spacing="1.2">
+  <text x="52" y="${totalHeight - 36}" fill="#3ce7ff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800" letter-spacing="1.2">
     OFFICIAL eTOURNAMENT HUB DAILY SUMMARY · VERIFIED SCORES
   </text>
-  <text x="1108" y="${totalHeight - 36}" text-anchor="end" fill="#eaff28" font-family="DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800">
+  <text x="1108" y="${totalHeight - 36}" text-anchor="end" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800">
+    ${escapeXml(cleanHubHost)}
+  </text>
+</svg>`;
+}
+
+// ============================================================================
+// 3. High-Resolution League Standings Table Card SVG (1160 x dynamic)
+// ============================================================================
+
+export interface StandingsTableCardInput {
+  standings: Player[];
+  activeMatchday: number;
+  totalMatchesPlayed: number;
+  todayFormattedDate: string;
+  tournamentTitle?: string;
+  hubUrl?: string;
+  brandLogoDataUri?: string;
+}
+
+export async function buildStandingsTableSvg(
+  input: StandingsTableCardInput
+): Promise<string> {
+  const {
+    standings,
+    activeMatchday,
+    totalMatchesPlayed,
+    todayFormattedDate,
+    tournamentTitle = 'eTournament HUB',
+    hubUrl = 'https://naxora-devs.github.io/eTournament/',
+    brandLogoDataUri,
+  } = input;
+
+  const totalGoals = standings.reduce((acc, p) => acc + (p.gf || 0), 0);
+  const leader = standings[0];
+  const leaderName = leader ? truncateText(leader.team || leader.user, 16) : 'TBD';
+
+  // Preload safe club avatars in parallel
+  const avatarCache = new Map<string, string | null>();
+  await Promise.all(
+    standings.map(async (p) => {
+      const uri = await resolveSafeAvatarDataUri(p.avatarUrl);
+      avatarCache.set(p.user, uri);
+    })
+  );
+
+  const CARD_WIDTH = 1160;
+  const HEADER_H = 166;
+  const KPI_H = 92;
+  const TABLE_TOP_Y = HEADER_H + KPI_H + 18;
+  const TABLE_HEADER_H = 48;
+  const ROW_H = 68;
+  const ROW_GAP = 8;
+  const FOOTER_H = 84;
+
+  const rowsBlockH =
+    standings.length > 0
+      ? standings.length * ROW_H + Math.max(0, standings.length - 1) * ROW_GAP
+      : 140;
+  const tablePanelH = TABLE_HEADER_H + rowsBlockH + 28;
+  const totalHeight = Math.max(580, TABLE_TOP_Y + tablePanelH + FOOTER_H);
+
+  const cleanHubHost = hubUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+  const kpiCards = [
+    { label: 'CLUBS', value: String(standings.length), accent: '#3ce7ff' },
+    { label: 'MATCHES PLAYED', value: String(totalMatchesPlayed), accent: '#eaff28' },
+    { label: 'TOTAL GOALS', value: String(totalGoals), accent: '#34d399' },
+    { label: 'TABLE LEADER', value: leaderName.toUpperCase(), accent: '#c084fc', small: true },
+  ];
+
+  const kpiSvg = kpiCards
+    .map((kpi, idx) => {
+      const x = 52 + idx * 268;
+      return `
+        <rect x="${x}" y="176" width="252" height="72" rx="16" fill="#071360" fill-opacity="0.72" stroke="${kpi.accent}" stroke-opacity="0.4" stroke-width="1.5" />
+        <text x="${x + 18}" y="203" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="11" font-weight="800" letter-spacing="1.4">${escapeXml(kpi.label)}</text>
+        <text x="${x + 18}" y="236" fill="${kpi.accent}" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="${
+        kpi.small ? '21' : '30'
+      }" font-weight="900">${escapeXml(kpi.value)}</text>
+      `;
+    })
+    .join('\n');
+
+  const rowsSvg =
+    standings.length === 0
+      ? `
+        <text x="580" y="${TABLE_TOP_Y + TABLE_HEADER_H + 74}" text-anchor="middle" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="22" font-weight="900">NO PLAYERS REGISTERED YET</text>
+      `
+      : standings
+          .map((p, idx) => {
+            const rowY = TABLE_TOP_Y + TABLE_HEADER_H + 12 + idx * (ROW_H + ROW_GAP);
+            const rank = p.rank || idx + 1;
+            const isFirst = rank === 1;
+            const isSecond = rank === 2;
+            const isThird = rank === 3;
+
+            const rankFill = isFirst
+              ? '#eaff28'
+              : isSecond
+              ? '#cbd5e1'
+              : isThird
+              ? '#f59e0b'
+              : 'rgba(60,231,255,0.16)';
+            const rankText = isFirst || isSecond || isThird ? '#050842' : '#3ce7ff';
+            const rowStroke = isFirst
+              ? '#eaff28'
+              : isSecond || isThird
+              ? '#3ce7ff'
+              : '#3ce7ff';
+            const rowStrokeOpacity = isFirst ? '0.62' : isSecond || isThird ? '0.35' : '0.16';
+            const rowFillOpacity = isFirst ? '0.88' : idx % 2 === 0 ? '0.68' : '0.52';
+
+            const teamName = truncateText(p.team || p.user, 20);
+            const userLabel = truncateText(`@${p.user}`, 20);
+            const gdStr = p.gd > 0 ? `+${p.gd}` : `${p.gd}`;
+            const gdColor = p.gd > 0 ? '#34d399' : p.gd < 0 ? '#fb7185' : '#9fb0e8';
+
+            const recentForm = (p.form || []).slice(-5);
+            const formSvg =
+              recentForm.length === 0
+                ? `<text x="920" y="${rowY + 39}" text-anchor="middle" fill="#64748b" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="700">-</text>`
+                : recentForm
+                    .map((outcome, fIdx) => {
+                      const dotX = 874 + fIdx * 23;
+                      const dotCy = rowY + 34;
+                      const fill =
+                        outcome === 'W'
+                          ? '#10b981'
+                          : outcome === 'D'
+                          ? '#f59e0b'
+                          : '#ef4444';
+                      const labelColor = outcome === 'L' ? '#ffffff' : '#022c22';
+                      return `
+                        <circle cx="${dotX}" cy="${dotCy}" r="9.5" fill="${fill}" />
+                        <text x="${dotX}" y="${dotCy + 4}" text-anchor="middle" fill="${labelColor}" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="10" font-weight="900">${outcome}</text>
+                      `;
+                    })
+                    .join('');
+
+            return `
+              <rect x="68" y="${rowY}" width="1024" height="${ROW_H}" rx="15" fill="#071360" fill-opacity="${rowFillOpacity}" stroke="${rowStroke}" stroke-opacity="${rowStrokeOpacity}" stroke-width="${
+              isFirst ? '2' : '1.2'
+            }" />
+
+              <!-- Rank Pill -->
+              <rect x="84" y="${rowY + 17}" width="38" height="34" rx="10" fill="${rankFill}" />
+              <text x="103" y="${rowY + 40}" text-anchor="middle" fill="${rankText}" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="17" font-weight="900">${rank}</text>
+
+              <!-- Club Avatar & Name -->
+              ${renderClubAvatarSvg({
+                id: `tbl-av-${idx}`,
+                cx: 158,
+                cy: rowY + 34,
+                radius: 22,
+                teamName,
+                avatarDataUri: avatarCache.get(p.user) || null,
+                borderColor: isFirst ? '#eaff28' : '#3ce7ff',
+                borderWidth: 2.2,
+              })}
+              <text x="194" y="${rowY + 31}" fill="${
+              isFirst ? '#eaff28' : '#ffffff'
+            }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="19" font-weight="900">${escapeXml(
+              teamName
+            )}</text>
+              <text x="194" y="${rowY + 51}" fill="#8ea4e6" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="700">${escapeXml(
+              userLabel
+            )}</text>
+
+              <!-- Stats Columns -->
+              <text x="488" y="${rowY + 40}" text-anchor="middle" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="18" font-weight="800">${p.played}</text>
+              <text x="550" y="${rowY + 40}" text-anchor="middle" fill="#6ee7b7" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="18" font-weight="800">${p.w}</text>
+              <text x="608" y="${rowY + 40}" text-anchor="middle" fill="#fcd34d" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="18" font-weight="800">${p.d}</text>
+              <text x="666" y="${rowY + 40}" text-anchor="middle" fill="#fda4af" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="18" font-weight="800">${p.l}</text>
+              <text x="738" y="${rowY + 40}" text-anchor="middle" fill="#cbd5e1" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="16" font-weight="700">${p.gf}:${p.ga}</text>
+              <text x="810" y="${rowY + 40}" text-anchor="middle" fill="${gdColor}" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="18" font-weight="900">${gdStr}</text>
+
+              <!-- Form Dots -->
+              ${formSvg}
+
+              <!-- Points Pill -->
+              <rect x="1008" y="${rowY + 14}" width="68" height="40" rx="12" fill="${
+              isFirst ? '#eaff28' : 'rgba(60,231,255,0.16)'
+            }" stroke="${isFirst ? '#eaff28' : '#3ce7ff'}" stroke-opacity="${
+              isFirst ? '1' : '0.55'
+            }" stroke-width="1.5" />
+              <text x="1042" y="${rowY + 41}" text-anchor="middle" fill="${
+              isFirst ? '#050842' : '#ffffff'
+            }" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="22" font-weight="900">${p.points}</text>
+            `;
+          })
+          .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${totalHeight}" viewBox="0 0 ${CARD_WIDTH} ${totalHeight}">
+  <defs>
+    <linearGradient id="tableBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#071261" />
+      <stop offset="45%" stop-color="#050842" />
+      <stop offset="100%" stop-color="#01041c" />
+    </linearGradient>
+    <radialGradient id="tableCyanGlow" cx="12%" cy="10%" r="45%">
+      <stop offset="0%" stop-color="#3ce7ff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#3ce7ff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="tableGoldGlow" cx="90%" cy="90%" r="45%">
+      <stop offset="0%" stop-color="#eaff28" stop-opacity="0.15" />
+      <stop offset="100%" stop-color="#eaff28" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <rect x="0" y="0" width="${CARD_WIDTH}" height="${totalHeight}" fill="url(#tableBg)" />
+  <rect x="0" y="0" width="${CARD_WIDTH}" height="${totalHeight}" fill="url(#tableCyanGlow)" />
+  <rect x="0" y="0" width="${CARD_WIDTH}" height="${totalHeight}" fill="url(#tableGoldGlow)" />
+
+  <rect x="22" y="22" width="${CARD_WIDTH - 44}" height="${totalHeight - 44}" rx="28" fill="none" stroke="#3ce7ff" stroke-opacity="0.4" stroke-width="2.5" />
+
+  <!-- Header -->
+  ${renderBrandLogoSvg(52, 48, 72, brandLogoDataUri)}
+  <circle cx="146" cy="64" r="5" fill="#eaff28" />
+  <text x="160" y="69" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800" letter-spacing="2">
+    ${escapeXml(truncateText(tournamentTitle.toUpperCase(), 34))} · LIVE TABLE
+  </text>
+  <text x="142" y="108" fill="#ffffff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="38" font-weight="900" letter-spacing="1">
+    OFFICIAL LEAGUE STANDINGS
+  </text>
+  <text x="142" y="134" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="15" font-weight="700">
+    ${escapeXml(todayFormattedDate)}
+  </text>
+
+  <!-- Active Matchday Badge -->
+  <rect x="854" y="54" width="254" height="44" rx="22" fill="rgba(234,255,40,0.14)" stroke="#eaff28" stroke-width="2" />
+  <text x="981" y="82" text-anchor="middle" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="17" font-weight="900" letter-spacing="1.5">
+    MATCHDAY ${activeMatchday} · LIVE
+  </text>
+
+  <line x1="52" y1="154" x2="1108" y2="154" stroke="#3ce7ff" stroke-opacity="0.3" stroke-width="1.5" />
+
+  <!-- KPI Row -->
+  ${kpiSvg}
+
+  <!-- Standings Table Container -->
+  <rect x="52" y="${TABLE_TOP_Y}" width="1056" height="${tablePanelH}" rx="22" fill="#03072d" fill-opacity="0.84" stroke="#3ce7ff" stroke-opacity="0.34" stroke-width="2" />
+
+  <!-- Table Header Bar -->
+  <rect x="68" y="${TABLE_TOP_Y + 10}" width="1024" height="36" rx="10" fill="#050842" fill-opacity="0.9" />
+  <text x="103" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#3ce7ff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900" letter-spacing="1">#</text>
+  <text x="142" y="${TABLE_TOP_Y + 33}" fill="#3ce7ff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900" letter-spacing="1.2">CLUB / PLAYER</text>
+  <text x="488" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900">P</text>
+  <text x="550" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#6ee7b7" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900">W</text>
+  <text x="608" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#fcd34d" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900">D</text>
+  <text x="666" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#fda4af" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900">L</text>
+  <text x="738" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900">GF:GA</text>
+  <text x="810" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#3ce7ff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900">GD</text>
+  <text x="920" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#9fb0e8" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900">FORM</text>
+  <text x="1042" y="${TABLE_TOP_Y + 33}" text-anchor="middle" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="12" font-weight="900">PTS</text>
+
+  <!-- Standings Rows -->
+  ${rowsSvg}
+
+  <!-- Footer -->
+  <line x1="52" y1="${totalHeight - 66}" x2="1108" y2="${totalHeight - 66}" stroke="#3ce7ff" stroke-opacity="0.25" stroke-width="1.2" />
+  <text x="52" y="${totalHeight - 36}" fill="#3ce7ff" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800" letter-spacing="1.2">
+    OFFICIAL eTOURNAMENT HUB STANDINGS · LIVE FIRESTORE SYNC
+  </text>
+  <text x="1108" y="${totalHeight - 36}" text-anchor="end" fill="#eaff28" font-family="'eFootball Sans', DejaVu Sans, Noto Sans, sans-serif" font-size="14" font-weight="800">
     ${escapeXml(cleanHubHost)}
   </text>
 </svg>`;

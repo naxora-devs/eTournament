@@ -1,24 +1,42 @@
+import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm';
+import efootballFontData from '../public/fonts/eFootballSans-Regular.ttf';
+import brandLogoPngData from '../public/pwa-192x192.png';
+import { createWasmSvgToPngRenderer } from '../src/telegram/wasmPngRenderer';
 import { handleTelegramWebhookRequest } from '../src/telegram/webhookHandler';
 import { TelegramBotEnv, TelegramWebhookRuntime } from '../src/telegram/types';
 
 export interface CloudflareWorkerEnv extends TelegramBotEnv {
-  /** Optional base64 PNG data URI for the eTournament HUB emblem on Cloudflare Workers */
+  /** Optional base64 PNG data URI override for the eTournament HUB emblem */
   BRAND_LOGO_DATA_URI?: string;
-  /** Optional external SVG-to-PNG microservice URL if not bundling @resvg/resvg-wasm */
-  PNG_RENDERER_URL?: string;
-  PNG_RENDERER_SECRET?: string;
 }
 
 interface ExecutionContextLike {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+// Pre-initialize static font buffer, bundled logo data URI, and native WASM PNG renderer once per Worker isolate
+const bundledFontBytes = new Uint8Array(efootballFontData);
+const bundledBrandLogoDataUri = `data:image/png;base64,${arrayBufferToBase64(brandLogoPngData)}`;
+const workerSvgToPngRenderer = createWasmSvgToPngRenderer({
+  wasmModule: resvgWasm,
+  fontBuffers: [bundledFontBytes],
+  defaultFontFamily: 'eFootball Sans',
+});
+
 /**
- * Cloudflare Workers entrypoint for `/api/telegram-webhook`.
+ * Cloudflare Workers entrypoint for `/api/telegram-webhook` with native @resvg/resvg-wasm PNG card rendering.
  *
- * Deploy with: `npx wrangler deploy`
- * Register webhook with Telegram:
- *   https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://<your-worker>.workers.dev/api/telegram-webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>
+ * Deploy via Cloudflare Workers Git integration (`wrangler.toml`) or `npx wrangler deploy`.
  */
 export default {
   async fetch(
@@ -31,28 +49,9 @@ export default {
     if (url.pathname === '/api/telegram-webhook' || url.pathname === '/telegram-webhook') {
       const runtime: TelegramWebhookRuntime = {
         waitUntil: (p) => ctx.waitUntil(p),
-        brandLogoDataUri: env.BRAND_LOGO_DATA_URI,
+        renderSvgToPng: workerSvgToPngRenderer,
+        brandLogoDataUri: env.BRAND_LOGO_DATA_URI || bundledBrandLogoDataUri,
       };
-
-      // Optional remote/WASM PNG renderer hook for Cloudflare Workers
-      if (env.PNG_RENDERER_URL) {
-        runtime.renderSvgToPng = async (svg: string): Promise<Uint8Array> => {
-          const res = await fetch(env.PNG_RENDERER_URL!, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'image/svg+xml',
-              ...(env.PNG_RENDERER_SECRET
-                ? { Authorization: `Bearer ${env.PNG_RENDERER_SECRET}` }
-                : {}),
-            },
-            body: svg,
-          });
-          if (!res.ok) {
-            throw new Error(`PNG renderer returned ${res.status}`);
-          }
-          return new Uint8Array(await res.arrayBuffer());
-        };
-      }
 
       return handleTelegramWebhookRequest(request, env, runtime);
     }
@@ -63,6 +62,7 @@ export default {
           ok: true,
           service: 'eTournament HUB Telegram Bot Worker',
           webhookPath: '/api/telegram-webhook',
+          nativePngRenderer: 'resvg-wasm',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
