@@ -37,13 +37,20 @@ service cloud.firestore {
     // Authorized administrator check:
     // 1. Bootstrapped owner emails MUST have email_verified == true
     // 2. Or explicitly listed in /admins/{uid} with verified email
+    // 3. Or the dedicated Telegram bot account ('bot@etournament.com') when signed in
     function isAdmin() {
-      return isVerifiedEmail() && (
-        (request.auth.token.email is string && (
-          request.auth.token.email.lower() == 'mubyzeru@gmail.com' ||
-          request.auth.token.email.lower() == 'mubarekzeru@gmail.com'
-        )) ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      return (
+        isVerifiedEmail() && (
+          (request.auth.token.email is string && (
+            request.auth.token.email.lower() == 'mubyzeru@gmail.com' ||
+            request.auth.token.email.lower() == 'mubarekzeru@gmail.com'
+          )) ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        )
+      ) || (
+        isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'bot@etournament.com'
       );
     }
 

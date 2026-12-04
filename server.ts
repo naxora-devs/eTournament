@@ -5,6 +5,12 @@ import { createServer as createViteServer } from 'vite';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
+import { handleTelegramWebhookRequest } from './src/telegram/webhookHandler';
+import {
+  createNodeSvgToPngRenderer,
+  loadNodeBrandLogoDataUri,
+} from './src/telegram/nodePngRenderer';
+import { TelegramBotEnv } from './src/telegram/types';
 
 dotenv.config();
 
@@ -262,6 +268,80 @@ app.post('/api/tournament/reset', (req, res) => {
     res.json({ success: true, message: 'Tournament data reset successfully' });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Could not reset tournament data' });
+  }
+});
+
+// ============================================================================
+// Telegram Bot Webhook Endpoint (/api/telegram-webhook)
+// Compatible with both Node.js (Express) and Cloudflare Workers
+// ============================================================================
+const nodeSvgToPngRenderer = createNodeSvgToPngRenderer();
+const nodeBrandLogoDataUri = loadNodeBrandLogoDataUri();
+
+function buildNodeTelegramEnv(): TelegramBotEnv {
+  return {
+    TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+    TELEGRAM_WEBHOOK_SECRET: process.env.TELEGRAM_WEBHOOK_SECRET,
+    TELEGRAM_GROUP_ID: process.env.TELEGRAM_GROUP_ID,
+    ADMIN_TELEGRAM_IDS: process.env.ADMIN_TELEGRAM_IDS,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    GEMINI_VISION_MODEL: process.env.GEMINI_VISION_MODEL,
+    GEMINI_ASK_MODEL: process.env.GEMINI_ASK_MODEL,
+    FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID,
+    FIREBASE_DATABASE_ID: process.env.FIREBASE_DATABASE_ID,
+    FIREBASE_API_KEY: process.env.FIREBASE_API_KEY,
+    FIREBASE_BOT_EMAIL: process.env.FIREBASE_BOT_EMAIL,
+    FIREBASE_BOT_PASSWORD: process.env.FIREBASE_BOT_PASSWORD,
+    HUB_URL: process.env.HUB_URL,
+    TOURNAMENT_TIMEZONE: process.env.TOURNAMENT_TIMEZONE,
+  };
+}
+
+app.all('/api/telegram-webhook', async (req, res) => {
+  try {
+    const protocol = req.protocol || 'https';
+    const host = req.get('host') || `localhost:${PORT}`;
+    const fullUrl = `${protocol}://${host}${req.originalUrl}`;
+
+    const headers = new Headers();
+    for (const [key, val] of Object.entries(req.headers)) {
+      if (typeof val === 'string') {
+        headers.set(key, val);
+      } else if (Array.isArray(val)) {
+        headers.set(key, val.join(', '));
+      }
+    }
+
+    const webRequest = new Request(fullUrl, {
+      method: req.method,
+      headers,
+      body:
+        req.method !== 'GET' && req.method !== 'HEAD'
+          ? JSON.stringify(req.body ?? {})
+          : undefined,
+    });
+
+    const webResponse = await handleTelegramWebhookRequest(
+      webRequest,
+      buildNodeTelegramEnv(),
+      {
+        renderSvgToPng: nodeSvgToPngRenderer,
+        brandLogoDataUri: nodeBrandLogoDataUri,
+        onLocalTournamentPersist: (payload) => {
+          saveTournamentData(payload);
+        },
+      }
+    );
+
+    res.status(webResponse.status);
+    webResponse.headers.forEach((value, key) => {
+      res.setHeader(key, value);
+    });
+    const textBody = await webResponse.text();
+    res.send(textBody);
+  } catch (err: any) {
+    console.error('[Express /api/telegram-webhook] Error:', err?.message || err);
+    res.status(500).json({ ok: false, error: 'Internal webhook error' });
   }
 });
 
