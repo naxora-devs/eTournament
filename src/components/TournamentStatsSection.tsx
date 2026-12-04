@@ -410,9 +410,20 @@ export const TournamentStatsSection: React.FC<TournamentStatsSectionProps> = ({
     });
   }, [playerWinLossStats]);
 
+  // All Goals Conceded (Ranked 1 to N for most goals conceded)
+  const allConceded = useMemo<PlayerStatEntry[]>(() => {
+    return [...playerWinLossStats].sort((a, b) => {
+      if (b.ga !== a.ga) return b.ga - a.ga;
+      if (b.l !== a.l) return b.l - a.l;
+      if (a.played !== b.played) return a.played - b.played;
+      return a.user.localeCompare(b.user);
+    });
+  }, [playerWinLossStats]);
+
   const top5Scorers = useMemo(() => allScorers.slice(0, 5), [allScorers]);
   const top5CleanSheets = useMemo(() => allCleanSheets.slice(0, 5), [allCleanSheets]);
   const top5Losses = useMemo(() => allLosses.slice(0, 5), [allLosses]);
+  const top5Conceded = useMemo(() => allConceded.slice(0, 5), [allConceded]);
 
   // PNG Export Handler for Player Status & Tournament Statistics Bulletin
   const handleDownloadStatsPng = async () => {
@@ -885,9 +896,11 @@ Generated from Tournament Administrator Panel`;
           allScorers={allScorers}
           allCleanSheets={allCleanSheets}
           allLosses={allLosses}
+          allConceded={allConceded}
           top5Scorers={top5Scorers}
           top5CleanSheets={top5CleanSheets}
           top5Losses={top5Losses}
+          top5Conceded={top5Conceded}
           showAllPlayers={statusViewMode === 'all'}
           totalGoalsScored={totalGoalsScored}
           totalHomeGoals={totalHomeGoals}
@@ -921,9 +934,11 @@ Generated from Tournament Administrator Panel`;
           allScorers={allScorers}
           allCleanSheets={allCleanSheets}
           allLosses={allLosses}
+          allConceded={allConceded}
           top5Scorers={top5Scorers}
           top5CleanSheets={top5CleanSheets}
           top5Losses={top5Losses}
+          top5Conceded={top5Conceded}
           showAllPlayers={statusViewMode === 'all'}
           totalGoalsScored={totalGoalsScored}
           totalHomeGoals={totalHomeGoals}

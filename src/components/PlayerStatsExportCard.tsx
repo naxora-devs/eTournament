@@ -9,6 +9,7 @@ import {
   Percent,
   Award,
   AlertCircle,
+  ShieldAlert,
 } from 'lucide-react';
 import { MatchResult } from '../types/tournament';
 import { EFootballLogo } from './EFootballLogo';
@@ -29,13 +30,15 @@ export interface PlayerStatEntry {
 }
 
 export interface PlayerStatsExportCardProps {
-  // Support both allScorers / allCleanSheets / allLosses (All players status) and top5
+  // Support both allScorers / allCleanSheets / allLosses / allConceded (All players status) and top5
   allScorers?: PlayerStatEntry[];
   allCleanSheets?: PlayerStatEntry[];
   allLosses?: PlayerStatEntry[];
+  allConceded?: PlayerStatEntry[];
   top5Scorers?: PlayerStatEntry[];
   top5CleanSheets?: PlayerStatEntry[];
   top5Losses?: PlayerStatEntry[];
+  top5Conceded?: PlayerStatEntry[];
   totalGoalsScored: number;
   totalHomeGoals: number;
   totalAwayGoals: number;
@@ -75,9 +78,11 @@ export const PlayerStatsExportCard: React.FC<PlayerStatsExportCardProps> = ({
   allScorers,
   allCleanSheets,
   allLosses,
+  allConceded,
   top5Scorers,
   top5CleanSheets,
   top5Losses,
+  top5Conceded,
   totalGoalsScored,
   totalHomeGoals,
   totalAwayGoals,
@@ -93,15 +98,27 @@ export const PlayerStatsExportCard: React.FC<PlayerStatsExportCardProps> = ({
   isFixedExportWidth = false,
   showAllPlayers = true,
 }) => {
-  // Determine lists to render: prefer allScorers/allCleanSheets/allLosses if provided
+  // Determine lists to render: prefer all* lists if provided
   const rawScorers = allScorers && allScorers.length > 0 ? allScorers : (top5Scorers || []);
   const rawCleanSheets = allCleanSheets && allCleanSheets.length > 0 ? allCleanSheets : (top5CleanSheets || []);
   const rawLosses = allLosses && allLosses.length > 0 ? allLosses : (top5Losses || []);
+  const rawConceded =
+    allConceded && allConceded.length > 0
+      ? allConceded
+      : top5Conceded && top5Conceded.length > 0
+      ? top5Conceded
+      : [...rawLosses].sort((a, b) => (b.ga !== a.ga ? b.ga - a.ga : b.l - a.l));
 
   const scorersList = showAllPlayers ? rawScorers : rawScorers.slice(0, 5);
   const cleanSheetsList = showAllPlayers ? rawCleanSheets : rawCleanSheets.slice(0, 5);
   const lossesList = showAllPlayers ? rawLosses : rawLosses.slice(0, 5);
-  const totalCompetitors = Math.max(rawScorers.length, rawCleanSheets.length, rawLosses.length);
+  const concededList = showAllPlayers ? rawConceded : rawConceded.slice(0, 5);
+  const totalCompetitors = Math.max(
+    rawScorers.length,
+    rawCleanSheets.length,
+    rawLosses.length,
+    rawConceded.length
+  );
 
   return (
     <div
@@ -145,7 +162,7 @@ export const PlayerStatsExportCard: React.FC<PlayerStatsExportCardProps> = ({
                 className="m-0 text-xs text-[#3ce7ff] font-medium"
                 style={{ lineHeight: '1.3' }}
               >
-                Golden Boot Race &middot; Golden Glove Defensive Wall &middot; Most Losses Status &middot; All {totalCompetitors} Players
+                Golden Boot &middot; Most Clean Sheet &middot; Most Losses &middot; Most Goal Conceded &middot; All {totalCompetitors} Players
               </p>
             </div>
           </div>
@@ -161,8 +178,8 @@ export const PlayerStatsExportCard: React.FC<PlayerStatsExportCardProps> = ({
         </div>
       </div>
 
-      {/* Main Grid: 3 Distinct Separated Columns (Scorers, Clean Sheets, Losses) */}
-      <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+      {/* Main Grid: 4 Distinct Separated Columns (Scorers, Clean Sheets, Losses, Goals Conceded) */}
+      <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         {/* Column 1: MOST GOALS SCORED (GOLDEN BOOT) */}
         <div className="rounded-2xl border border-[#eaff28]/40 bg-gradient-to-b from-[#0a1458] to-[#04083a] p-4 sm:p-5 shadow-lg flex flex-col justify-between">
           <div>
@@ -589,6 +606,137 @@ export const PlayerStatsExportCard: React.FC<PlayerStatsExportCardProps> = ({
             <span className="text-rose-400 font-bold flex items-center gap-1">
               <AlertCircle className="h-3 w-3" />
               <span>Defeats Leader</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Column 4: MOST GOALS CONCEDED STATUS */}
+        <div className="rounded-2xl border border-orange-400/45 bg-gradient-to-b from-[#1a0f38] to-[#04083a] p-4 sm:p-5 shadow-lg flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between border-b border-orange-400/25 pb-3 mb-4">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="grid h-9 w-9 place-items-center rounded-xl bg-orange-500 text-white shadow-[0_0_12px_rgba(249,115,22,0.4)] shrink-0">
+                  <ShieldAlert className="h-5 w-5 stroke-[2.5]" />
+                </div>
+                <div className="min-w-0">
+                  <h4
+                    className="font-sports text-base font-black text-white uppercase tracking-wide m-0"
+                    style={{ lineHeight: '1.25' }}
+                  >
+                    Most Goal Conceded
+                  </h4>
+                  <p
+                    className="m-0 mt-0.5 text-[10px] text-orange-300 font-bold"
+                    style={{ lineHeight: '1.3' }}
+                  >
+                    Goals Against &middot; Ranks 1 to {concededList.length}
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-lg bg-[#071360] border border-orange-400/50 px-2.5 py-1 text-[9.5px] font-mono text-orange-300 font-black uppercase tracking-wider shrink-0">
+                {showAllPlayers ? `All ${concededList.length}` : 'Top 5'}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {concededList.length === 0 ? (
+                <div className="py-8 text-center text-xs text-gray-400 italic">
+                  No conceded goal records logged yet.
+                </div>
+              ) : (
+                concededList.map((player, idx) => {
+                  const rank = idx + 1;
+                  const isTop = rank === 1;
+                  const gaPerMatch =
+                    player.played > 0 ? (player.ga / player.played).toFixed(1) : '0.0';
+
+                  return (
+                    <div
+                      key={`conceded-${player.user}`}
+                      className={`flex items-center justify-between rounded-xl px-3 py-2 border transition-all ${
+                        isTop
+                          ? 'bg-gradient-to-r from-orange-900/35 via-orange-600/20 to-[#040938] border-orange-400/70 shadow-[0_0_15px_rgba(249,115,22,0.2)]'
+                          : rank <= 3
+                          ? 'bg-gradient-to-r from-orange-950/25 via-[#0e0a36] to-[#040938] border-orange-400/30'
+                          : 'bg-[#040a40]/75 border-[#3ce7ff]/15 hover:border-[#3ce7ff]/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0 flex-1 pr-2">
+                        <div
+                          className={`grid h-6 w-6 place-items-center rounded-lg font-sports text-[11px] font-black shrink-0 ${
+                            isTop
+                              ? 'bg-gradient-to-br from-orange-400 to-orange-600 text-[#050842] shadow-sm ring-1 ring-orange-200/50'
+                              : rank <= 3
+                              ? 'bg-[#071360] text-orange-300 border border-orange-400/40'
+                              : 'bg-[#071360] text-[#8e9bd4] border border-[#3ce7ff]/30'
+                          }`}
+                        >
+                          #{rank}
+                        </div>
+
+                        {player.avatarUrl ? (
+                          <img
+                            src={player.avatarUrl}
+                            alt={player.team}
+                            className={`h-7 w-7 rounded-full object-cover shrink-0 border ${
+                              isTop ? 'border-orange-400' : 'border-[#3ce7ff]/40'
+                            }`}
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="grid h-7 w-7 place-items-center rounded-full bg-[#071360] border border-[#3ce7ff]/40 font-sports text-[10px] font-bold text-white shrink-0">
+                            {player.user.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                          <p
+                            className="m-0 font-efootball-stencil font-club-name font-sports text-xs font-bold text-white whitespace-nowrap overflow-hidden text-ellipsis"
+                            style={{ lineHeight: '1.25' }}
+                            data-club-name="true"
+                          >
+                            {player.team || player.user}
+                          </p>
+                          <p
+                            className="m-0 mt-0.5 text-[9px] text-[#3ce7ff] font-mono whitespace-nowrap overflow-hidden text-ellipsis"
+                            style={{ lineHeight: '1.2' }}
+                          >
+                            @{player.user}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 pl-1.5 whitespace-nowrap">
+                        <div className="flex items-baseline gap-1 justify-end">
+                          <span
+                            className={`font-sports text-base sm:text-lg font-black ${
+                              isTop ? 'text-orange-300' : 'text-white'
+                            }`}
+                            style={{ lineHeight: '1.1' }}
+                          >
+                            {player.ga}
+                          </span>
+                          <span className="text-[9px] font-black text-orange-300">GA</span>
+                        </div>
+                        <p
+                          className="m-0 mt-0.5 text-[9.5px] text-[#b9c4f0] font-mono"
+                          style={{ lineHeight: '1.2' }}
+                        >
+                          {player.played}m &middot; {gaPerMatch} GA/M
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-orange-400/20 flex items-center justify-between text-[10px] text-[#b9c4f0]">
+            <span>Sorted by goals conceded &middot; most defeats</span>
+            <span className="text-orange-300 font-bold flex items-center gap-1">
+              <ShieldAlert className="h-3 w-3" />
+              <span>Goals Conceded</span>
             </span>
           </div>
         </div>

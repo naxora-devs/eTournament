@@ -9,12 +9,15 @@ import {
   Clock,
   Sparkles,
   ShieldCheck,
+  Shield,
+  ShieldAlert,
+  Target,
+  AlertCircle,
   Medal,
   Swords,
   ChevronRight,
   Flame,
   LayoutGrid,
-  Award,
   Users,
 } from 'lucide-react';
 import {
@@ -31,7 +34,12 @@ import {
   calculateGroupStandings,
   DEFAULT_GROUP_CONFIG,
 } from '../utils/groupStage';
-import { PlayerStatsExportCard, PlayerStatEntry } from './PlayerStatsExportCard';
+import { PlayerStatEntry } from './PlayerStatsExportCard';
+import {
+  PlayerStatusSingleExportCard,
+  PlayerStatusMediaCategory,
+} from './PlayerStatusSingleExportCard';
+import { SingleMatchResultExportCard } from './SingleMatchResultExportCard';
 import { PlayerRevealExportCard } from './PlayerRevealExportCard';
 import { BatchPlayerRevealExportCard } from './BatchPlayerRevealExportCard';
 import { TotalRosterExportCard } from './TotalRosterExportCard';
@@ -49,10 +57,14 @@ interface AdminMediaExporterProps {
 type ExportTab =
   | 'bracket'
   | 'results'
+  | 'single_match_result'
   | 'upcoming'
   | 'fixtures'
   | 'standings'
-  | 'stats'
+  | 'most_clean_sheet'
+  | 'most_goal_scored'
+  | 'most_losses'
+  | 'most_goal_conceded'
   | 'player_reveal'
   | 'total_roster';
 
@@ -68,6 +80,8 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [selectedMatchday, setSelectedMatchday] = useState<number | 'upcoming'>('upcoming');
   const [selectedResultsMatchday, setSelectedResultsMatchday] = useState<number | 'all'>('all');
+  const [selectedSingleResultId, setSelectedSingleResultId] = useState<string>('');
+  const [statusShowAllPlayers, setStatusShowAllPlayers] = useState<boolean>(true);
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
   const [selectedRevealPlayerId, setSelectedRevealPlayerId] = useState<string>('');
   const [revealMode, setRevealMode] = useState<'single' | 'batch'>('single');
@@ -76,10 +90,14 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
   // DOM Refs to exportable elements
   const bracketExportRef = useRef<HTMLDivElement>(null);
   const resultsExportRef = useRef<HTMLDivElement>(null);
+  const singleMatchExportRef = useRef<HTMLDivElement>(null);
   const upcomingExportRef = useRef<HTMLDivElement>(null);
   const fixturesExportRef = useRef<HTMLDivElement>(null);
   const standingsExportRef = useRef<HTMLDivElement>(null);
-  const statsExportRef = useRef<HTMLDivElement>(null);
+  const cleanSheetExportRef = useRef<HTMLDivElement>(null);
+  const goalScoredExportRef = useRef<HTMLDivElement>(null);
+  const lossesExportRef = useRef<HTMLDivElement>(null);
+  const goalConcededExportRef = useRef<HTMLDivElement>(null);
   const playerRevealExportRef = useRef<HTMLDivElement>(null);
   const batchRevealExportRef = useRef<HTMLDivElement>(null);
   const totalRosterExportRef = useRef<HTMLDivElement>(null);
@@ -193,6 +211,14 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
     return completedResults.filter((r) => r.matchday === selectedResultsMatchday);
   }, [completedResults, selectedResultsMatchday]);
 
+  const selectedSingleResult = useMemo(() => {
+    if (selectedSingleResultId) {
+      const found = completedResults.find((r) => r.id === selectedSingleResultId);
+      if (found) return found;
+    }
+    return completedResults[0] || null;
+  }, [completedResults, selectedSingleResultId]);
+
   const upcomingFixtures = useMemo(() => {
     return fixtures
       .filter((f) => {
@@ -213,17 +239,9 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
     allScorers,
     allCleanSheets,
     allLosses,
-    top5Scorers,
-    top5CleanSheets,
-    top5Losses,
+    allConceded,
     totalGoalsScored,
-    totalHomeGoals,
-    totalAwayGoals,
-    averageGoalsPerMatch,
     totalCleanSheets,
-    highestMatch,
-    biggestBlowout,
-    outcomeStats,
     completionPct,
   } = useMemo(() => {
     const validResults = results.filter((r) => !r.isPostponed);
@@ -356,40 +374,23 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
       return a.user.localeCompare(b.user);
     });
 
-    const top5Scorers = allScorers.slice(0, 5);
-    const top5CleanSheets = allCleanSheets.slice(0, 5);
-    const top5Losses = allLosses.slice(0, 5);
+    const allConceded = [...pList].sort((a, b) => {
+      if (b.ga !== a.ga) return b.ga - a.ga;
+      if (b.l !== a.l) return b.l - a.l;
+      if (a.played !== b.played) return a.played - b.played;
+      return a.user.localeCompare(b.user);
+    });
 
     const totalGoals = homeGoals + awayGoals;
-    const avgGoals = validResults.length > 0 ? (totalGoals / validResults.length).toFixed(2) : '0.00';
     const cPct = fixtures.length > 0 ? Math.min(100, Math.round((validResults.length / fixtures.length) * 100)) : 0;
-
-    const hPct = validResults.length > 0 ? ((homeWins / validResults.length) * 100).toFixed(1) : '0';
-    const aPct = validResults.length > 0 ? ((awayWins / validResults.length) * 100).toFixed(1) : '0';
-    const dPct = validResults.length > 0 ? ((draws / validResults.length) * 100).toFixed(1) : '0';
 
     return {
       allScorers,
       allCleanSheets,
       allLosses,
-      top5Scorers,
-      top5CleanSheets,
-      top5Losses,
+      allConceded,
       totalGoalsScored: totalGoals,
-      totalHomeGoals: homeGoals,
-      totalAwayGoals: awayGoals,
-      averageGoalsPerMatch: avgGoals,
       totalCleanSheets: totalCS,
-      highestMatch: highest,
-      biggestBlowout: blowout,
-      outcomeStats: {
-        homeWins,
-        awayWins,
-        draws,
-        homeWinPct: hPct,
-        awayWinPct: aPct,
-        drawPct: dPct,
-      },
       completionPct: cPct,
     };
   }, [results, players, fixtures, playerMap]);
@@ -460,14 +461,27 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
                     ? 'ethiopian-efootball-match-results'
                     : `ethiopian-efootball-matchday-${selectedResultsMatchday}-results`;
                 handleExport(resultsExportRef, fileLabel);
+              } else if (activeTab === 'single_match_result') {
+                if (selectedSingleResult) {
+                  handleExport(
+                    singleMatchExportRef,
+                    `ethiopian-efootball-match-result-${selectedSingleResult.home_user}-vs-${selectedSingleResult.away_user}`
+                  );
+                }
               } else if (activeTab === 'upcoming') {
                 handleExport(upcomingExportRef, 'ethiopian-efootball-upcoming-matches');
               } else if (activeTab === 'fixtures') {
                 handleExport(fixturesExportRef, 'ethiopian-efootball-matchday-fixtures');
               } else if (activeTab === 'standings') {
                 handleExport(standingsExportRef, 'ethiopian-efootball-standings');
-              } else if (activeTab === 'stats') {
-                handleExport(statsExportRef, 'ethiopian-efootball-player-status-and-stats');
+              } else if (activeTab === 'most_clean_sheet') {
+                handleExport(cleanSheetExportRef, 'ethiopian-efootball-most-clean-sheet');
+              } else if (activeTab === 'most_goal_scored') {
+                handleExport(goalScoredExportRef, 'ethiopian-efootball-most-goal-scored');
+              } else if (activeTab === 'most_losses') {
+                handleExport(lossesExportRef, 'ethiopian-efootball-most-losses');
+              } else if (activeTab === 'most_goal_conceded') {
+                handleExport(goalConcededExportRef, 'ethiopian-efootball-most-goal-conceded');
               } else if (activeTab === 'player_reveal') {
                 if (revealMode === 'batch') {
                   handleExport(
@@ -493,24 +507,24 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
       </div>
 
       {/* Tabs navigation */}
-      <div className="flex flex-wrap md:flex-nowrap gap-2 mb-6 border-b border-[#3ce7ff]/15 pb-3 w-full">
+      <div className="flex flex-wrap gap-2 mb-6 border-b border-[#3ce7ff]/15 pb-3 w-full">
         <button
           type="button"
           onClick={() => setActiveTab('player_reveal')}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'player_reveal'
               ? 'bg-[#eaff28] text-[#050842] font-black shadow-md'
               : 'border border-[#eaff28]/40 bg-[#071360] text-[#eaff28] hover:border-[#eaff28]'
           }`}
         >
-          <Sparkles className="h-3.5 w-3.5 text-[#eaff28] stroke-[2.5]" />
+          <Sparkles className="h-3.5 w-3.5 stroke-[2.5]" />
           <span>New Player Reveal</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('total_roster')}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'total_roster'
               ? 'bg-[#3ce7ff] text-[#050842] font-black shadow-md'
               : 'border border-[#3ce7ff]/30 bg-[#071360] text-white hover:border-[#3ce7ff]'
@@ -522,21 +536,73 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
 
         <button
           type="button"
-          onClick={() => setActiveTab('stats')}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
-            activeTab === 'stats'
-              ? 'bg-[#3ce7ff] text-[#050842] font-black shadow-md'
-              : 'border border-[#3ce7ff]/30 bg-[#071360] text-white hover:border-[#3ce7ff]'
+          onClick={() => setActiveTab('most_clean_sheet')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'most_clean_sheet'
+              ? 'bg-emerald-400 text-[#050842] font-black shadow-md'
+              : 'border border-emerald-400/40 bg-[#071360] text-emerald-300 hover:border-emerald-400'
           }`}
         >
-          <Award className="h-3.5 w-3.5" />
-          <span>Player Status &amp; Stats</span>
+          <Shield className="h-3.5 w-3.5" />
+          <span>Most Clean Sheet</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('most_goal_scored')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'most_goal_scored'
+              ? 'bg-[#eaff28] text-[#050842] font-black shadow-md'
+              : 'border border-[#eaff28]/40 bg-[#071360] text-[#eaff28] hover:border-[#eaff28]'
+          }`}
+        >
+          <Target className="h-3.5 w-3.5" />
+          <span>Most Goal Scored</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('most_losses')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'most_losses'
+              ? 'bg-rose-500 text-white font-black shadow-md'
+              : 'border border-rose-500/40 bg-[#071360] text-rose-300 hover:border-rose-400'
+          }`}
+        >
+          <AlertCircle className="h-3.5 w-3.5" />
+          <span>Most Losses</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('most_goal_conceded')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'most_goal_conceded'
+              ? 'bg-orange-500 text-white font-black shadow-md'
+              : 'border border-orange-400/45 bg-[#071360] text-orange-300 hover:border-orange-400'
+          }`}
+        >
+          <ShieldAlert className="h-3.5 w-3.5" />
+          <span>Most Goal Conceded</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('single_match_result')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'single_match_result'
+              ? 'bg-[#3ce7ff] text-[#050842] font-black shadow-md'
+              : 'border border-[#3ce7ff]/45 bg-[#071360] text-[#3ce7ff] hover:border-[#3ce7ff]'
+          }`}
+        >
+          <Swords className="h-3.5 w-3.5" />
+          <span>One Match Result</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('results')}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'results'
               ? 'bg-[#3ce7ff] text-[#050842] font-black shadow-md'
               : 'border border-[#3ce7ff]/30 bg-[#071360] text-white hover:border-[#3ce7ff]'
@@ -549,7 +615,7 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('upcoming')}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'upcoming'
               ? 'bg-[#3ce7ff] text-[#050842] font-black shadow-md'
               : 'border border-[#3ce7ff]/30 bg-[#071360] text-white hover:border-[#3ce7ff]'
@@ -562,7 +628,7 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('fixtures')}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'fixtures'
               ? 'bg-[#3ce7ff] text-[#050842] font-black shadow-md'
               : 'border border-[#3ce7ff]/30 bg-[#071360] text-white hover:border-[#3ce7ff]'
@@ -576,7 +642,7 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('bracket')}
-            className={`flex-1 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'bracket'
                 ? 'bg-[#3ce7ff] text-[#050842] font-black shadow-md'
                 : 'border border-[#3ce7ff]/30 bg-[#071360] text-white hover:border-[#3ce7ff]'
@@ -590,7 +656,7 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('standings')}
-          className={`flex-1 flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
             activeTab === 'standings'
               ? 'bg-[#3ce7ff] text-[#050842] font-black shadow-md'
               : 'border border-[#3ce7ff]/30 bg-[#071360] text-white hover:border-[#3ce7ff]'
@@ -1614,33 +1680,184 @@ export const AdminMediaExporter: React.FC<AdminMediaExporterProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* 6. PLAYER STATUS & TOURNAMENT STATISTICS BULLETIN EXPORT TARGET          */}
+      {/* 6. SEPARATED PLAYER STATUS MEDIA EXPORT TARGETS (4 DEDICATED GRAPHICS)    */}
+      {/*    - Most Clean Sheet | Most Goal Scored | Most Losses | Most Conceded    */}
       {/* ========================================================================= */}
-      {activeTab === 'stats' && (
-        <div className="overflow-x-auto pb-4 rounded-2xl border border-[#3ce7ff]/30 bg-[#020520] p-4">
-          <div className="w-[1360px] mx-auto">
-            <PlayerStatsExportCard
-              cardRef={statsExportRef}
-              isFixedExportWidth={true}
-              allScorers={allScorers}
-              allCleanSheets={allCleanSheets}
-              allLosses={allLosses}
-              top5Scorers={top5Scorers}
-              top5CleanSheets={top5CleanSheets}
-              top5Losses={top5Losses}
-              showAllPlayers={true}
-              totalGoalsScored={totalGoalsScored}
-              totalHomeGoals={totalHomeGoals}
-              totalAwayGoals={totalAwayGoals}
-              averageGoalsPerMatch={averageGoalsPerMatch}
-              totalCleanSheets={totalCleanSheets}
-              totalCompletedMatches={results.filter((r) => !r.isPostponed).length}
-              totalFixturesCount={fixtures.length}
-              completionPct={completionPct}
-              highestMatch={highestMatch}
-              biggestBlowout={biggestBlowout}
-              outcomeStats={outcomeStats}
-            />
+      {(activeTab === 'most_clean_sheet' ||
+        activeTab === 'most_goal_scored' ||
+        activeTab === 'most_losses' ||
+        activeTab === 'most_goal_conceded') && (() => {
+        const statusCategory = activeTab as PlayerStatusMediaCategory;
+        const statusConfig: Record<
+          PlayerStatusMediaCategory,
+          {
+            entries: PlayerStatEntry[];
+            ref: React.RefObject<HTMLDivElement | null>;
+            fileName: string;
+            label: string;
+          }
+        > = {
+          most_clean_sheet: {
+            entries: allCleanSheets,
+            ref: cleanSheetExportRef,
+            fileName: 'ethiopian-efootball-most-clean-sheet',
+            label: 'Most Clean Sheet',
+          },
+          most_goal_scored: {
+            entries: allScorers,
+            ref: goalScoredExportRef,
+            fileName: 'ethiopian-efootball-most-goal-scored',
+            label: 'Most Goal Scored',
+          },
+          most_losses: {
+            entries: allLosses,
+            ref: lossesExportRef,
+            fileName: 'ethiopian-efootball-most-losses',
+            label: 'Most Losses',
+          },
+          most_goal_conceded: {
+            entries: allConceded,
+            ref: goalConcededExportRef,
+            fileName: 'ethiopian-efootball-most-goal-conceded',
+            label: 'Most Goal Conceded',
+          },
+        };
+
+        const current = statusConfig[statusCategory];
+
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-[#05093e] p-3.5 rounded-xl border border-[#3ce7ff]/30 shadow-lg">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-white font-mono">Display Scope:</span>
+                <div className="flex items-center gap-1 bg-[#030628] p-1 rounded-xl border border-[#3ce7ff]/25">
+                  <button
+                    type="button"
+                    onClick={() => setStatusShowAllPlayers(true)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      statusShowAllPlayers
+                        ? 'bg-[#3ce7ff] text-[#050842] font-black'
+                        : 'text-[#b9c4f0] hover:text-white'
+                    }`}
+                  >
+                    All Players ({current.entries.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStatusShowAllPlayers(false)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      !statusShowAllPlayers
+                        ? 'bg-[#eaff28] text-[#050842] font-black'
+                        : 'text-[#b9c4f0] hover:text-white'
+                    }`}
+                  >
+                    Top 5 Only
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={() => handleExport(current.ref, current.fileName)}
+                className="flex items-center gap-1.5 rounded-lg border border-[#eaff28] bg-[#eaff28] hover:bg-[#d8ec1f] text-[#050842] px-3.5 py-1.5 text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5 stroke-[2.5]" />
+                <span>Download {current.label} PNG</span>
+              </button>
+            </div>
+
+            <div className="overflow-x-auto pb-4 rounded-2xl border border-[#3ce7ff]/30 bg-[#020520] p-4">
+              <PlayerStatusSingleExportCard
+                category={statusCategory}
+                entries={current.entries}
+                showAllPlayers={statusShowAllPlayers}
+                totalCompletedMatches={completedResults.length}
+                totalFixturesCount={fixtures.length}
+                completionPct={completionPct}
+                totalGoalsScored={totalGoalsScored}
+                totalCleanSheets={totalCleanSheets}
+                cardRef={current.ref}
+              />
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ========================================================================= */}
+      {/* 6B. ONE MATCH RESULT SINGLE-MATCH POSTER EXPORT TARGET                    */}
+      {/* ========================================================================= */}
+      {activeTab === 'single_match_result' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-[#05093e] p-3.5 rounded-xl border border-[#3ce7ff]/35 shadow-lg">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
+              <span className="text-xs font-bold text-white font-mono whitespace-nowrap">
+                Select Match Result:
+              </span>
+              {completedResults.length > 0 ? (
+                <select
+                  value={selectedSingleResult?.id || ''}
+                  onChange={(e) => setSelectedSingleResultId(e.target.value)}
+                  className="max-w-full sm:max-w-md rounded-lg border border-[#3ce7ff]/50 bg-[#071360] px-3 py-1.5 text-xs font-bold text-white focus:border-[#eaff28] focus:outline-none cursor-pointer"
+                >
+                  {completedResults.map((r) => {
+                    const homeName = playerMap.get(r.home_user)?.team || r.home_user;
+                    const awayName = playerMap.get(r.away_user)?.team || r.away_user;
+                    const penTag = r.penaltyWinner ? ' (Pens)' : '';
+                    return (
+                      <option key={r.id} value={r.id} className="bg-[#071056] text-white">
+                        MD {r.matchday} · {homeName} {r.home_score} - {r.away_score} {awayName}
+                        {penTag}
+                      </option>
+                    );
+                  })}
+                </select>
+              ) : (
+                <span className="text-xs text-[#8e9bd4] italic">
+                  No completed match results recorded yet.
+                </span>
+              )}
+            </div>
+
+            {selectedSingleResult && (
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={() =>
+                  handleExport(
+                    singleMatchExportRef,
+                    `ethiopian-efootball-match-result-${selectedSingleResult.home_user}-vs-${selectedSingleResult.away_user}`
+                  )
+                }
+                className="flex items-center gap-1.5 rounded-lg border border-[#eaff28] bg-[#eaff28] hover:bg-[#d8ec1f] text-[#050842] px-3.5 py-1.5 text-xs font-black uppercase tracking-wider shadow-md transition-all cursor-pointer disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5 stroke-[2.5]" />
+                <span>Download Match Result PNG</span>
+              </button>
+            )}
+          </div>
+
+          <div className="overflow-x-auto pb-4 rounded-2xl border border-[#3ce7ff]/30 bg-[#020520] p-4">
+            {selectedSingleResult ? (
+              <SingleMatchResultExportCard
+                result={selectedSingleResult}
+                homePlayer={playerMap.get(selectedSingleResult.home_user)}
+                awayPlayer={playerMap.get(selectedSingleResult.away_user)}
+                cardRef={singleMatchExportRef}
+              />
+            ) : (
+              <div className="rounded-2xl border-2 border-dashed border-[#3ce7ff]/30 bg-[#050842]/40 p-12 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#3ce7ff]/40 bg-[#071360] text-[#3ce7ff]">
+                  <Swords className="h-7 w-7" />
+                </div>
+                <h4 className="font-sports text-xl font-black text-white mt-3">
+                  NO COMPLETED MATCHES YET
+                </h4>
+                <p className="text-xs text-[#b9c4f0] mt-1 font-mono">
+                  Record a match score first, then select it here to download an official single-match result poster.
+                </p>
+              </div>
+            )}
           </div>
         </div>
       )}
