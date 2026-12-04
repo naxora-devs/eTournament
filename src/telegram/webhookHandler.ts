@@ -10,9 +10,12 @@ import {
 } from './geminiService';
 import {
   buildSingleMatchResultSvg,
-  buildStandingsTableSvg,
   buildTodaysMatchResultsSvg,
 } from './svgCardGenerator';
+import {
+  formatMonospaceStandingsTable,
+  generateQuickChartStandingsPng,
+} from './quickChartTable';
 import {
   escapeHtml,
   markdownToTelegramHtml,
@@ -326,7 +329,9 @@ async function postTodaysSummaryCardToGroup(params: {
 }
 
 /**
- * Generates and sends the styled live League Standings PNG image card to the requested chat.
+ * Generates and sends the live League Standings PNG card via QuickChart Table API
+ * (https://quickchart.io/v1/table) for minimal CPU usage on Cloudflare Workers Free plan.
+ * Automatically falls back to a clean monospace standings table if the image API fails.
  */
 async function sendStandingsCardToChat(params: {
   telegram: TelegramClient;
@@ -335,7 +340,7 @@ async function sendStandingsCardToChat(params: {
   chatId: number | string;
   replyToMessageId?: number;
 }): Promise<void> {
-  const { telegram, env, runtime, chatId, replyToMessageId } = params;
+  const { telegram, env, chatId, replyToMessageId } = params;
   const hubUrl = getHubUrl(env);
   const timeZone = getTimeZone(env);
 
@@ -350,7 +355,6 @@ async function sendStandingsCardToChat(params: {
     settings,
     timeZone
   );
-  const totalMatchesPlayed = tournament.results.filter((r) => !r.isPostponed).length;
   const todayFormattedDate = formatTournamentDisplayDate(new Date(), timeZone);
   const tournamentTitle = settings.tournamentName || 'eTournament HUB';
 
@@ -363,17 +367,12 @@ async function sendStandingsCardToChat(params: {
       : '',
   ].filter(Boolean);
 
-  if (runtime.renderSvgToPng) {
-    const svg = await buildStandingsTableSvg({
+  try {
+    const pngBytes = await generateQuickChartStandingsPng({
       standings,
       activeMatchday,
-      totalMatchesPlayed,
-      todayFormattedDate,
       tournamentTitle,
-      hubUrl,
-      brandLogoDataUri: runtime.brandLogoDataUri,
     });
-    const pngBytes = await runtime.renderSvgToPng(svg);
     await telegram.sendPhotoBuffer(
       chatId,
       pngBytes,
@@ -385,10 +384,19 @@ async function sendStandingsCardToChat(params: {
         replyToMessageId,
       }
     );
-  } else {
-    const fallbackText = formatStandingsTelegramMessage(tournamentTitle, standings);
-    await telegram.sendMessage(chatId, fallbackText, {
+  } catch (imgErr: any) {
+    console.warn(
+      '[Telegram Bot] QuickChart standings PNG failed, falling back to monospace table:',
+      imgErr?.message || imgErr
+    );
+    const mono = formatMonospaceStandingsTable({
+      tournamentTitle,
+      activeMatchday,
+      standings,
+    });
+    await telegram.sendMessage(chatId, mono.html, {
       parseMode: 'HTML',
+      plainTextFallback: mono.plain,
       replyMarkup: buildOpenLiveTableKeyboard(hubUrl),
       replyToMessageId,
     });
@@ -936,6 +944,7 @@ async function handleAskCommand(
     const formattedHtml = markdownToTelegramHtml(answer);
     await telegram.sendMessage(chatId, formattedHtml, {
       parseMode: 'HTML',
+      plainTextFallback: answer,
       replyToMessageId: message.message_id,
     });
   } catch (err: any) {
@@ -946,7 +955,7 @@ async function handleAskCommand(
       isAmharic
         ? '⚠️ ይቅርታ፣ አሁን የውድድሩን መረጃ ማምጣት አልተቻለም። እባክዎ ትንሽ ቆይተው እንደገና ይሞክሩ።'
         : '⚠️ Sorry, I could not reach live tournament data right now. Please try again in a moment.',
-      { replyToMessageId: message.message_id }
+      { parseMode: 'NONE', replyToMessageId: message.message_id }
     );
   }
 }
@@ -1123,82 +1132,100 @@ export async function processTelegramUpdate(
   }
 
   const telegram = new TelegramClient(botToken);
+  const fallbackChatId = update.message?.chat.id ?? update.callback_query?.message?.chat.id;
+  const fallbackReplyId = update.message?.message_id;
 
-  if (update.callback_query) {
-    await handleCallbackQuery(update.callback_query, telegram, env);
-    return;
-  }
+  try {
+    if (update.callback_query) {
+      await handleCallbackQuery(update.callback_query, telegram, env);
+      return;
+    }
 
-  const message = update.message;
-  if (!message) return;
+    const message = update.message;
+    if (!message) return;
 
-  const isPrivate = message.chat.type === 'private';
-  const textOrCaption = (message.text || message.caption || '').trim();
-  const { command, args } = extractCommandAndArgs(textOrCaption);
+    const isPrivate = message.chat.type === 'private';
+    const textOrCaption = (message.text || message.caption || '').trim();
+    const { command, args } = extractCommandAndArgs(textOrCaption);
 
-  // Extract highest-resolution photo or image document file_id if attached
-  const largestPhoto =
-    Array.isArray(message.photo) && message.photo.length > 0
-      ? message.photo[message.photo.length - 1]
-      : null;
-  const imageDoc =
-    !largestPhoto &&
-    message.document?.mime_type?.startsWith('image/')
-      ? message.document
-      : null;
-  const attachedImageFileId = largestPhoto?.file_id || imageDoc?.file_id || null;
+    // Extract highest-resolution photo or image document file_id if attached
+    const largestPhoto =
+      Array.isArray(message.photo) && message.photo.length > 0
+        ? message.photo[message.photo.length - 1]
+        : null;
+    const imageDoc =
+      !largestPhoto &&
+      message.document?.mime_type?.startsWith('image/')
+        ? message.document
+        : null;
+    const attachedImageFileId = largestPhoto?.file_id || imageDoc?.file_id || null;
 
-  // 1. /announce (supports text or photo + caption in DM)
-  if (command === 'announce') {
-    await handleAnnounceCommand(message, args, attachedImageFileId, telegram, env);
-    return;
-  }
+    // 1. /announce (supports text or photo + caption in DM)
+    if (command === 'announce') {
+      await handleAnnounceCommand(message, args, attachedImageFileId, telegram, env);
+      return;
+    }
 
-  // 2. /dailycard (admin manual trigger for Today's Match Results PNG card)
-  if (command === 'dailycard') {
-    await handleDailyCardCommand(message, args, telegram, env, runtime);
-    return;
-  }
+    // 2. /dailycard (admin manual trigger for Today's Match Results card)
+    if (command === 'dailycard') {
+      await handleDailyCardCommand(message, args, telegram, env, runtime);
+      return;
+    }
 
-  // 3. /table (and /standings) -> Styled PNG League Standings Card in Group & DM
-  if (command === 'table' || command === 'standings') {
-    await handleTableCommand(message, telegram, env, runtime);
-    return;
-  }
+    // 3. /table (and /standings) -> QuickChart PNG League Standings Card (with monospace fallback)
+    if (command === 'table' || command === 'standings') {
+      await handleTableCommand(message, telegram, env, runtime);
+      return;
+    }
 
-  // 4. /ask (English & Amharic bilingual tournament AI in Group & DM, with table card trigger)
-  if (command === 'ask') {
-    await handleAskCommand(message, args, telegram, env, runtime);
-    return;
-  }
+    // 4. /ask (English & Amharic bilingual tournament AI in Group & DM, with table card trigger)
+    if (command === 'ask') {
+      await handleAskCommand(message, args, telegram, env, runtime);
+      return;
+    }
 
-  // 4. /start (Interactive onboarding in Private Chat DM)
-  if (command === 'start' && isPrivate) {
-    await telegram.sendMessage(message.chat.id, buildWelcomeText(message.from?.first_name), {
-      replyMarkup: buildMainMenuKeyboard(getHubUrl(env)),
-    });
-    return;
-  }
+    // 5. /start (Interactive onboarding in Private Chat DM)
+    if (command === 'start' && isPrivate) {
+      await telegram.sendMessage(message.chat.id, buildWelcomeText(message.from?.first_name), {
+        replyMarkup: buildMainMenuKeyboard(getHubUrl(env)),
+      });
+      return;
+    }
 
-  // 5. Private Chat photo screenshot -> Gemini Vision OCR + Auto-Recording + PNG Result Card
-  if (isPrivate && attachedImageFileId) {
-    await handleDmScreenshotSubmission(
-      message,
-      attachedImageFileId,
-      telegram,
-      env,
-      runtime
-    );
-    return;
-  }
+    // 6. Private Chat photo screenshot -> Gemini Vision OCR + Auto-Recording + Result Card
+    if (isPrivate && attachedImageFileId) {
+      await handleDmScreenshotSubmission(
+        message,
+        attachedImageFileId,
+        telegram,
+        env,
+        runtime
+      );
+      return;
+    }
 
-  // Helpful nudge if someone sends /start inside the group
-  if (command === 'start' && !isPrivate) {
-    await telegram.sendMessage(
-      message.chat.id,
-      '👋 Open a <b>private chat (DM)</b> with me to submit match screenshots or browse interactive menus, or ask any question here with <code>/ask</code>!',
-      { replyToMessageId: message.message_id }
-    );
+    // Helpful nudge if someone sends /start inside the group
+    if (command === 'start' && !isPrivate) {
+      await telegram.sendMessage(
+        message.chat.id,
+        '👋 Open a <b>private chat (DM)</b> with me to submit match screenshots or browse interactive menus, or ask any question here with <code>/ask</code>!',
+        { replyToMessageId: message.message_id }
+      );
+    }
+  } catch (err: any) {
+    console.error('[Telegram Bot] Command handler error:', err?.message || err);
+    if (fallbackChatId !== undefined) {
+      await telegram
+        .sendMessage(
+          fallbackChatId,
+          '⚠️ Something went wrong while processing your request. Please try again in a moment.',
+          {
+            parseMode: 'NONE',
+            replyToMessageId: fallbackReplyId,
+          }
+        )
+        .catch(() => {});
+    }
   }
 }
 

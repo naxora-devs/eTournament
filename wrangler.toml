@@ -3,12 +3,6 @@ main = "worker/telegram-worker.ts"
 compatibility_date = "2025-05-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Bundle TrueType fonts and PNG logo as ArrayBuffer modules for native @resvg/resvg-wasm rendering
-[[rules]]
-type = "Data"
-globs = ["**/*.ttf", "**/*.png"]
-fallthrough = true
-
 [vars]
 FIREBASE_PROJECT_ID = "ambient-flames-t4mm2"
 FIREBASE_DATABASE_ID = "ai-studio-efootballtournam-0bd73d68-a465-4bd3-bbe7-6bc871dfe8a1"

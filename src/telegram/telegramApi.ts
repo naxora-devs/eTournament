@@ -11,13 +11,25 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+export function stripTelegramHtml(html: string): string {
+  return String(html ?? '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
+}
+
 /**
- * Safely converts Markdown formatting (**bold**, *italic*, `code`, ```code```, headings, bullets)
- * into Telegram-compatible HTML tags while escaping all raw HTML first.
+ * Strictly escapes all &, <, and > characters FIRST, then converts Markdown
+ * (**bold**, *italic*, `code`, ```code```, headings, bullets) into Telegram HTML tags.
  */
 export function markdownToTelegramHtml(rawText: string): string {
-  // 1. Escape all HTML special characters first to prevent HTML injection
-  let text = escapeHtml(rawText);
+  // 1. Strictly escape all &, <, and > characters before any HTML tags are inserted
+  let text = String(rawText ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 
   // 2. Preserve fenced code blocks ```...```
   const codePlaceholders: string[] = [];
@@ -42,7 +54,10 @@ export function markdownToTelegramHtml(rawText: string): string {
 
   // 6. Convert **bold** and __bold__ -> <b>...</b>
   text = text.replace(/\*\*([^\n*](?:[\s\S]*?[^\n*])?)\*\*/g, '<b>$1</b>');
-  text = text.replace(/(^|[\s(>])__([^\s_](?:[^_\n]*?[^\s_])?)__(?=[\s.,!?:;)<]|$)/gm, '$1<b>$2</b>');
+  text = text.replace(
+    /(^|[\s(>])__([^\s_](?:[^_\n]*?[^\s_])?)__(?=[\s.,!?:;)<]|$)/gm,
+    '$1<b>$2</b>'
+  );
 
   // 7. Convert *italic* -> <i>...</i>
   text = text.replace(
@@ -113,25 +128,49 @@ export class TelegramClient {
     chatId: number | string,
     text: string,
     options?: {
-      parseMode?: 'HTML' | 'Markdown';
+      parseMode?: 'HTML' | 'Markdown' | 'NONE';
+      plainTextFallback?: string;
       replyMarkup?: InlineKeyboardMarkup;
       replyToMessageId?: number;
       disableWebPagePreview?: boolean;
     }
   ): Promise<{ message_id: number }> {
+    const mode = options?.parseMode ?? 'HTML';
     const payload: Record<string, unknown> = {
       chat_id: chatId,
       text: text.slice(0, 4096),
-      parse_mode: options?.parseMode ?? 'HTML',
       disable_web_page_preview: options?.disableWebPagePreview ?? true,
     };
+    if (mode !== 'NONE') {
+      payload.parse_mode = mode;
+    }
     if (options?.replyMarkup) {
       payload.reply_markup = options.replyMarkup;
     }
     if (options?.replyToMessageId) {
       payload.reply_to_message_id = options.replyToMessageId;
     }
-    return this.callJson<{ message_id: number }>('sendMessage', payload);
+
+    try {
+      return await this.callJson<{ message_id: number }>('sendMessage', payload);
+    } catch (err) {
+      // If formatted sendMessage fails (e.g. HTTP 400 entity parse error), automatically retry as plain text without parse_mode
+      if (mode !== 'NONE') {
+        const plainPayload: Record<string, unknown> = {
+          chat_id: chatId,
+          text: (options?.plainTextFallback ?? stripTelegramHtml(text)).slice(0, 4096),
+          disable_web_page_preview: options?.disableWebPagePreview ?? true,
+        };
+        if (options?.replyMarkup) {
+          plainPayload.reply_markup = options.replyMarkup;
+        }
+        if (options?.replyToMessageId) {
+          plainPayload.reply_to_message_id = options.replyToMessageId;
+        }
+        return this.callJson<{ message_id: number }>('sendMessage', plainPayload);
+      }
+      throw err;
+    }
   }
 
   async editMessageText(
